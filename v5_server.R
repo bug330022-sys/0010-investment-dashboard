@@ -14,6 +14,15 @@
   v52_cached_run <- shiny::bindCache(
     shiny::reactive({
       d <- as.data.frame(data())
+      pre <- tryCatch(readRDS("data/c55_backtest_precomputed.rds"),error=function(e)NULL)
+      data_md5 <- if(file.exists("data/stock_data.rds"))
+        unname(tools::md5sum("data/stock_data.rds")) else "missing"
+      membership_md5 <- if(file.exists("data/0050_membership_history.csv"))
+        unname(tools::md5sum("data/0050_membership_history.csv")) else "missing"
+      if(!is.null(pre)&&identical(pre$schema,"C55.1")&&
+         identical(pre$data_md5,data_md5)&&identical(pre$membership_md5,membership_md5)&&
+         !is.null(pre$result$quarters)&&nrow(pre$result$quarters)>0)
+        return(list(result=pre$result,error=NULL,source="已驗證 C55 預先計算快取"))
       tryCatch({
         result <- withProgress(message = "正在建立歷史季度策略每日淨值…", value = 0, {
           v5_backtest_v4(d, hold = 63, n = 10, cap = 0.20,
@@ -21,12 +30,13 @@
             progress = function(k, n) setProgress(k/n,
               detail = paste0("第 ",k," / ",n," 個季度")))
         })
-        list(result=result,error=NULL)
-      },error=function(e)list(result=NULL,error=conditionMessage(e)))
+        list(result=result,error=NULL,source="網站即時計算")
+      },error=function(e)list(result=NULL,error=conditionMessage(e),source="計算失敗"))
     }),
     digest::digest(data()[,c("date","symbol","adjusted")],algo="xxhash64"),
-    if(is.null(input$v5_run_bt)) 0L else as.integer(input$v5_run_bt),
-    "C54-2026-11-16-ongoing-v1",
+    as.integer(c55_run_all_count()),
+    if(exists("c55_membership_epoch",mode="function"))c55_membership_epoch() else 0L,
+    "C55-2026-12-05-quarter-garch-spread-v1",
     cache="app"
   )
   v5_bt_error <- shiny::reactive({v52_cached_run()$error})
@@ -42,7 +52,7 @@
       指標 = c("平均 IC（分數與未來報酬的 Spearman）",
               "平均命中率（選進 10 檔、實際也進前 10 的比例）",
               "季勝率（淨報酬贏過 0050 的比例）",
-              "平均 Spread（Top10 − Bottom10 未來報酬）"),
+              "平均 Spread（評分日 Top10 − Bottom10 的後續報酬）"),
       數值 = c(
         ifelse(is.finite(s$ic), sprintf("%.3f", s$ic), "—"),
         ifelse(is.finite(s$hit), sprintf("%.1f%%", s$hit * 100), "—"),
@@ -69,11 +79,12 @@
     shiny::req(!is.null(r),!is.null(r$stats))
     s <- r$stats
     summary_table <- data.frame(
-      項目 = c("回測季數", "累積報酬（扣成本）", "年化報酬", "年化波動",
+      項目 = c("回測季數", "累積毛報酬（未扣策略交易成本）", "累積淨報酬（已扣成本）", "年化報酬", "年化波動",
               "Sharpe", "最大回撤", "0050 同期累積", "0050 年化",
               "平均換手率", "累計交易成本"),
       數值 = c(
         as.character(s$n),
+        sprintf("%+.2f%%", s$gross_cum * 100),
         sprintf("%+.2f%%", s$cum * 100),
         sprintf("%+.2f%%", s$ann * 100),
         sprintf("%.2f%%", s$vol * 100),
@@ -124,9 +135,15 @@
     q <- r$quarters
     data.frame(
       評分日 = format(q$評分日, "%Y-%m-%d"),
+      實際持有季 = paste0(format(as.Date(q$成交日), "%Y"), " Q",
+        (as.integer(format(as.Date(q$成交日), "%m"))-1L)%/%3L+1L),
       成交日 = format(q$成交日, "%Y-%m-%d"),
       出場日 = format(q$出場日, "%Y-%m-%d"),
-      換手率 = sprintf("%.1f%%", q$換手率 * 100),
+      目標權重單邊換手率 = sprintf("%.1f%%", q$目標權重單邊換手率 * 100),
+      成交金額換手率 = sprintf("%.1f%%", q$成交金額換手率 * 100),
+      首次建倉換手率 = sprintf("%.1f%%", q$首次建倉換手率 * 100),
+      保留股票 = q$保留股票, 新增股票 = q$新增股票, 剔除股票 = q$剔除股票,
+      GARCH估計 = q$GARCH估計,
       買進金額 = formatC(round(q$買進金額), format = "d", big.mark = ","),
       賣出金額 = formatC(round(q$賣出金額), format = "d", big.mark = ","),
       手續費 = formatC(round(q$手續費), format = "d", big.mark = ","),
@@ -157,7 +174,7 @@
   # 2. GARCH 全體收斂與失敗清單
   # ----------------------------------------------------------
 
-  v5_gall <- shiny::eventReactive(input$v5_run_gall, {
+  v5_gall <- shiny::eventReactive(c55_run_all_count(), {
     d <- as.data.frame(data())
     win <- input$g10_window
     if (is.null(win) || !is.finite(win)) win <- 1000
@@ -238,7 +255,7 @@
     x <- d[d$symbol == s & !is.na(d$adjusted) & d$adjusted > 0, , drop = FALSE]
     x <- x[order(x$date), , drop = FALSE]
     shiny::req(nrow(x) > 600)
-    v5_garch_oos(x$adjusted)
+    v5_garch_oos(x$adjusted,dates=x$date)
   })
 
   output$v5_goos_tab <- shiny::renderTable({
@@ -253,6 +270,17 @@
       check.names = FALSE, stringsAsFactors = FALSE
     )
   }, striped = TRUE, bordered = TRUE, hover = TRUE)
+
+  output$v5_goos_horizon_table <- shiny::renderTable({
+    o<-v5_goos();shiny::req(!is.null(o))
+    h<-o$horizon_table
+    if(is.null(h)||!nrow(h))return(data.frame(提示="樣本外期間不足以形成完整 63 日預測區塊。"))
+    data.frame(預測期=paste0(h$預測期," 個交易日"),模型=h$模型,
+      RMSE=sprintf("%.4f",h$RMSE),MAE=sprintf("%.4f",h$MAE),
+      QLIKE=sprintf("%.4f",h$QLIKE),預測起點數=h$預測起點數,
+      資料截止日=h$資料截止日,驗證起日=h$驗證起日,驗證迄日=h$驗證迄日,
+      實際波動代理=h$實際波動代理,check.names=FALSE,stringsAsFactors=FALSE)
+  },striped=TRUE,bordered=TRUE,hover=TRUE)
 
   output$v5_goos_plot <- shiny::renderPlot({
     o <- v5_goos()

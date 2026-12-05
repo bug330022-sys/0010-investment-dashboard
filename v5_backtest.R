@@ -7,6 +7,90 @@
 # 注意：沒有歷史 0050 成分股名單時，股票池仍是目前成分的回溯代理。
 # ============================================================
 V5_COST <- list(fee=0.001425, min_fee=20, tax=0.003, slip=0.001)
+V5_GARCH_CACHE_VERSION <- "C55-quarter-garch-v1"
+
+# Point-in-time date helpers are deliberately separate from v52_trade_idx():
+# market observation dates map backward; execution still requires a real price
+# on the planned trade date (or its explicitly allowed forward delay).
+c55_date_on_or_before <- function(available_dates, requested_date) {
+  d<-sort(unique(as.Date(available_dates)));r<-as.Date(requested_date)
+  d<-d[!is.na(d)&d<=r]
+  if(!length(d))return(as.Date(NA))
+  utils::tail(d,1L)
+}
+c55_next_available_date <- function(available_dates, after_date) {
+  d<-sort(unique(as.Date(available_dates)));r<-as.Date(after_date)
+  d<-d[!is.na(d)&d>r]
+  if(!length(d))return(as.Date(NA))
+  d[1L]
+}
+
+# Fit GARCH only from the price history available on the stated rating date.
+# Each symbol/date/window is keyed and persisted so a site restart or rerun
+# does not repeat thousands of numerical optimizations.
+v5_garch_snapshot <- function(available, rated, cache, window=1000L,
+                              cache_path="data/garch_quarter_cache.rds") {
+  d <- as.data.frame(available)
+  d$date <- as.Date(d$date)
+  d <- d[!is.na(d$date) & d$date <= as.Date(rated) & d$symbol != "0050" &
+           is.finite(d$adjusted) & d$adjusted > 0, c("date","symbol","adjusted"),drop=FALSE]
+  d <- d[order(d$symbol,d$date),,drop=FALSE]
+  if(is.null(cache$cache_loaded)) {
+    cache$cache_data <- tryCatch(readRDS(cache_path),error=function(e)NULL)
+    cache$cache_loaded <- TRUE
+    cache$cache_path <- cache_path
+  }
+  saved <- cache$cache_data
+  if (is.null(saved) || !is.data.frame(saved) ||
+      !all(c("key","symbol","date","ratio","forecast_vol","real_vol","status")%in%names(saved)))
+    saved <- data.frame(key=character(),symbol=character(),date=as.Date(character()),
+      ratio=numeric(),forecast_vol=numeric(),real_vol=numeric(),status=character(),
+      stringsAsFactors=FALSE)
+  cache$cache_data <- saved
+  rows <- vector("list",length(unique(d$symbol)))
+  computed <- rep(FALSE,length(rows))
+  syms <- unique(d$symbol)
+  for (j in seq_along(syms)) {
+    sym <- syms[j]
+    x <- d[d$symbol==sym,,drop=FALSE]
+    x <- utils::tail(x,as.integer(window)+1L)
+    r <- 100*diff(log(x$adjusted))
+    key <- if(requireNamespace("digest",quietly=TRUE))
+      digest::digest(list(V5_GARCH_CACHE_VERSION,sym,as.Date(rated),x$adjusted),algo="xxhash64") else
+      paste(sym,as.Date(rated),length(r),format(tail(x$adjusted,1),digits=16),sep="|")
+    hit <- which(saved$key==key)
+    if(length(hit)) { rows[[j]] <- saved[hit[1],,drop=FALSE]; next }
+    fit <- if(length(r)>=260L && all(is.finite(r)))
+      tryCatch(garch11_fit(r),error=function(e)NULL) else NULL
+    forecast_vol <- real_vol <- ratio <- NA_real_
+    status <- "資料不足→GARCH中性50分"
+    if(!is.null(fit)) {
+      fv <- tryCatch(garch11_forecast(fit,63L),error=function(e)NULL)
+      hist <- utils::tail(r,252L)
+      if(!is.null(fv) && length(fv)==63L && all(is.finite(fv)) && length(hist)>=2L) {
+        forecast_vol <- sqrt(mean(fv)*252)/100
+        real_vol <- stats::sd(hist)*sqrt(252)/100
+        ratio <- if(is.finite(real_vol) && real_vol>0) forecast_vol/real_vol else NA_real_
+        status <- if(isTRUE(fit$converged) && is.finite(ratio)) "估計成功" else
+          "估計未收斂／指標無效→GARCH中性50分"
+      } else status <- "估計失敗→GARCH中性50分"
+    }
+    rows[[j]] <- data.frame(key=key,symbol=sym,date=as.Date(rated),ratio=ratio,
+      forecast_vol=forecast_vol,real_vol=real_vol,status=status,stringsAsFactors=FALSE)
+    computed[j] <- TRUE
+  }
+  out <- if(length(rows)) do.call(rbind,rows) else saved[0,,drop=FALSE]
+  fresh <- if(any(computed))do.call(rbind,rows[computed]) else out[0,,drop=FALSE]
+  if(nrow(fresh)) {
+    saved <- rbind(saved[!saved$key%in%fresh$key,,drop=FALSE],fresh)
+    cache$cache_data <- saved
+    dir.create(dirname(cache_path),showWarnings=FALSE,recursive=TRUE)
+    tmp <- tempfile("garch_quarter_",tmpdir=dirname(cache_path),fileext=".rds")
+    saveRDS(saved,tmp,compress="xz")
+    if(!file.rename(tmp,cache_path)) {file.copy(tmp,cache_path,overwrite=TRUE);unlink(tmp)}
+  }
+  out
+}
 
 v5_quarter_ends <- function(dates) {
   dates <- as.Date(dates)
@@ -89,7 +173,8 @@ v48_membership <- function(path="data/0050_membership_history.csv") {
 
 v5_backtest_v4 <- function(df, hold=63, n=10, cap=0.20,
                            max_ind=V4_SCREEN$max_industry, capital=1e6,
-                           cost=V5_COST,start_after=300,t1=TRUE,progress=NULL) {
+                           cost=V5_COST,start_after=300,t1=TRUE,progress=NULL,
+                           use_quarter_garch=TRUE,garch_cache_path="data/garch_quarter_cache.rds") {
   # 舊 hold 參數只保留相容性。真正出場日由下一個季度 T+1 計算，避免 63 日重疊。
   if (!isTRUE(t1)) stop("C48 正式季度回測僅支援下一交易日 T+1 換股。")
   if (!is.finite(capital)||capital<=0 || n<2) stop("回測資金或持股數參數無效。")
@@ -177,6 +262,7 @@ v5_backtest_v4 <- function(df, hold=63, n=10, cap=0.20,
   # 例如資料至 2026-11 時：06/30 評分、07/01 買入、10/01 平倉；
   # 09/30 是這筆持倉的出場邊界，而不是另一筆可計入已實現報酬的新持倉。
   score_qend <- head(qend, -1L)
+  garch_env <- new.env(parent=emptyenv())
   plan <- list(); initial_skips <- 0L
   first_skip_detail <- ""
   last_valid_plan_k <- NA_integer_
@@ -189,7 +275,14 @@ v5_backtest_v4 <- function(df, hold=63, n=10, cap=0.20,
                                      membership$effective_to>=rated])
       available <- available[available$symbol %in% sy,,drop=FALSE]
     }
-    sc <- v4_score_table(available,end_date=rated)
+     garch_tbl <- NULL
+     garch_status <- "未啟用"
+     if(isTRUE(use_quarter_garch)) {
+       garch_tbl <- v5_garch_snapshot(available,rated,garch_env,cache_path=garch_cache_path)
+       garch_status <- if(is.null(garch_tbl)||!nrow(garch_tbl)) "全體估計失敗→中性50分" else
+         paste0(sum(garch_tbl$status=="估計成功")," 成功／",sum(garch_tbl$status!="估計成功")," 備援")
+     }
+     sc <- v4_score_table(available,end_date=rated,garch_tbl=garch_tbl)
     chosen <- if (is.null(sc)) NULL else v4_pick(sc,n,max_industry=max_ind)
     valid <- !is.null(chosen) && nrow(chosen)==n
     if (!valid) {
@@ -227,7 +320,7 @@ v5_backtest_v4 <- function(df, hold=63, n=10, cap=0.20,
         延後交易日數=entry_idx-(i+1L))
     plan[[length(plan)+1L]] <- list(rate_idx=i,rate_date=rated,
        buy_idx=entry_idx,buy_date=dates[entry_idx], weights=ww,
-       score=sc,chosen=chosen)
+        score=sc,chosen=chosen,garch_status=garch_status)
     last_valid_plan_k <- k
   }
   if (!length(plan))
@@ -267,7 +360,9 @@ v5_backtest_v4 <- function(df, hold=63, n=10, cap=0.20,
                                              membership$effective_to>=rated])
       available <- available[available$symbol %in% eligible,,drop=FALSE]
     }
-    current_score <- v4_score_table(available,end_date=rated)
+     current_garch <- if(isTRUE(use_quarter_garch))
+       v5_garch_snapshot(available,rated,garch_env,cache_path=garch_cache_path) else NULL
+     current_score <- v4_score_table(available,end_date=rated,garch_tbl=current_garch)
     current_pick <- if (is.null(current_score)) NULL else
       v4_pick(current_score,n,max_industry=max_ind)
     if (!is.null(current_pick) && nrow(current_pick)==n) {
@@ -284,7 +379,8 @@ v5_backtest_v4 <- function(df, hold=63, n=10, cap=0.20,
           end_idx <- current_entry
           pending_open <- list(rate_date=rated,entry_date=dates[current_entry],
             entry_idx=current_entry,weights=current_weights,
-            selected=names(current_weights),score=current_score)
+            selected=names(current_weights),score=current_score,
+            garch=current_garch)
         }
       }
     }
@@ -412,30 +508,64 @@ v5_backtest_v4 <- function(df, hold=63, n=10, cap=0.20,
     slip_period <- trans$slip + if(j==1L) start_fee$slip else 0
     buy_period <- sum(trans$buy) + if(j==1L)sum(start_fee$buy) else 0
     sell_period <- sum(trans$sell)
-    turnover_period <- trans$turnover + if(j==1L)start_fee$turnover else 0
+     # Keep the initial all-cash build separate from a quarterly rebalance.
+     # Target-weight turnover uses the post-price-drift, pre-trade holdings.
+     old_actual_w <- old_shares*pxend/before_rebalance
+     target_w <- nxt$weights
+     turnover_symbols <- union(names(old_actual_w),names(target_w))
+     old_for_turn <- stats::setNames(rep(0,length(turnover_symbols)),turnover_symbols)
+     new_for_turn <- old_for_turn
+     old_for_turn[names(old_actual_w)] <- old_actual_w
+     if(length(target_w)) new_for_turn[names(target_w)] <- target_w/sum(target_w)
+     target_turnover <- 0.5*sum(abs(new_for_turn-old_for_turn))
+     amount_turnover <- (sum(trans$buy,na.rm=TRUE)+sum(trans$sell,na.rm=TRUE))/before_rebalance
+     turnover_period <- target_turnover
+     kept_symbols <- intersect(names(cur$weights),names(nxt$weights))
+     new_symbols <- setdiff(names(nxt$weights),names(cur$weights))
+     dropped_symbols <- setdiff(names(cur$weights),names(nxt$weights))
+     if(length(nxt$weights)==0L) dropped_symbols <- names(cur$weights)
+     initial_turnover <- if(j==1L) 1 else 0
     score <- cur$score
-    universe_score <- score[score$symbol%in%colnames(pm),,drop=FALSE]
+    universe_score <- score[score$symbol%in%colnames(pm) & score$pass %in% TRUE &
+                              is.finite(score$p10_smooth),,drop=FALSE]
+    universe_score <- universe_score[order(-universe_score$p10_smooth),,drop=FALSE]
     ss <- universe_score$symbol
     fwd <- as.numeric(pm[end_i,ss]/pm[start_i,ss]-1)
     valid_fwd <- is.finite(fwd)
     ic <- if(sum(valid_fwd)>=5L) suppressWarnings(stats::cor(universe_score$p10_smooth[valid_fwd],
                              fwd[valid_fwd],method="spearman")) else NA_real_
-    future_rank <- ss[order(-fwd,na.last=TRUE)]
-    top_actual <- utils::head(future_rank,n)
-    bottom_actual <- utils::tail(future_rank,n)
-    hit <- length(intersect(names(cur$weights),top_actual))/n
-    spread <- if(all(names(cur$weights)%in%ss))
-      mean(fwd[match(names(cur$weights),ss)],na.rm=TRUE)-mean(fwd[match(bottom_actual,ss)],na.rm=TRUE) else NA_real_
+    # Fix Top/Bottom groups with the rating-date scores before the forward
+    # returns are observed; only the outcome is measured after the holding period.
+    score_top <- utils::head(ss,n)
+    score_bottom <- utils::tail(ss,n)
+    realized_rank <- ss[order(-fwd,na.last=TRUE)]
+    actual_top <- utils::head(realized_rank,n)
+    hit <- length(intersect(names(cur$weights),actual_top))/n
+    top_fwd <- fwd[match(score_top,ss)]
+    bottom_fwd <- fwd[match(score_bottom,ss)]
+    spread <- if(length(score_top)>=3L && length(score_bottom)>=3L &&
+                  sum(is.finite(top_fwd))>=3L && sum(is.finite(bottom_fwd))>=3L)
+      mean(top_fwd,na.rm=TRUE)-mean(bottom_fwd,na.rm=TRUE) else NA_real_
     held_label <- paste0(if(exists("get_stock_name",mode="function"))get_stock_name(names(cur$weights)) else
                           names(cur$weights)," ",sprintf("%.1f%%",cur$weights*100),collapse="、")
     rec[[length(rec)+1L]] <- data.frame(
       評分日=as.Date(cur$rate_date),成交日=as.Date(dates[start_i]),出場日=as.Date(dates[end_i]),
-      檔數=length(cur$weights),換手率=turnover_period,買進金額=buy_period,賣出金額=sell_period,
+       檔數=length(cur$weights),換手率=turnover_period,
+       目標權重單邊換手率=target_turnover,成交金額換手率=amount_turnover,
+       首次建倉換手率=initial_turnover,
+       首次建倉成本=if(j==1L)start_fee$cost else 0,
+       保留股票=paste(kept_symbols,collapse=", "),
+       新增股票=paste(new_symbols,collapse=", "),
+       剔除股票=paste(dropped_symbols,collapse=", "),
+       GARCH估計=if(is.null(cur$garch_status)) "未提供" else cur$garch_status,
+       買進金額=buy_period,賣出金額=sell_period,
       手續費=fee_period,證交稅=tax_period,滑價=slip_period,
       成本合計=cost_period,成本率=cost_period/starting_equity,
       毛報酬=gross,淨報酬=net,基準0050=bench,超額=net-bench,
       累積淨值=equity_after_buy/capital,累積0050=pm[end_i,"0050"]/bench_start,
-      命中率=hit,IC=ic,Spread=spread,持股=held_label,
+       命中率=hit,IC=ic,Spread=spread,持股=held_label,
+       持股代碼=paste(names(cur$weights),collapse=","),
+       目標權重=paste(paste0(names(cur$weights),"=",sprintf("%.8f",cur$weights)),collapse=";"),
       stringsAsFactors=FALSE)
   }
   if(!length(rec))stop("尚無已完成且價格有效的季度；請檢查歷史持股覆蓋率。")
@@ -479,6 +609,7 @@ v5_backtest_v4 <- function(df, hold=63, n=10, cap=0.20,
       檔數=length(held),
       股票=names(held),
       初始權重=pending_open$weights,
+      評分表=pending_open$score,
       日淨值=live_df,
       暫估0010=utils::tail(live_df$equity10,1L)/anchor10-1,
       暫估0050=utils::tail(live_df$equity50,1L)/anchor50-1,
@@ -520,6 +651,7 @@ v5_backtest_v4 <- function(df, hold=63, n=10, cap=0.20,
   annual <- function(x) exp(mean(x)*252)-1
   dd10 <- c(1,day$equity10);dd50 <- c(1,day$equity50)
   stats <- list(n=nrow(q),cum=tail(day$equity10,1)-1,ann=annual(lr10),
+      gross_cum=prod(1+q$毛報酬)-1,
       vol=stats::sd(lr10)*sqrt(252),
       sharpe=if(stats::sd(lr10)>0) mean(lr10)*252/(stats::sd(lr10)*sqrt(252)) else NA_real_,
       mdd=min(dd10/cummax(dd10)-1),bench_cum=tail(day$equity50,1)-1,

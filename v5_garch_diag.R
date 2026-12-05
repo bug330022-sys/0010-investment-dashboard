@@ -40,9 +40,12 @@ v5_garch_diag_one <- function(px, window = 1000, horizon = 63) {
 #    切前 80% 估參數，後 20% 用固定參數遞迴更新變異數
 #    比較：GARCH(1,1) vs EWMA(0.94) vs 21 日滾動
 # ------------------------------------------------------------
-v5_garch_oos <- function(px, split = 0.8, lambda = 0.94, roll = 21) {
+v5_garch_oos <- function(px, split = 0.8, lambda = 0.94, roll = 21, dates=NULL,
+                         horizon=63L) {
   px <- as.numeric(px)
-  px <- px[is.finite(px) & px > 0]
+  valid_px<-is.finite(px)&px>0
+  if(!is.null(dates))dates<-as.Date(dates)[valid_px]
+  px <- px[valid_px]
   if (length(px) < 500) return(NULL)
 
   r <- 100 * diff(log(px))
@@ -71,7 +74,9 @@ v5_garch_oos <- function(px, split = 0.8, lambda = 0.94, roll = 21) {
   }
 
   obs <- abs(r[(cut + 1):n])
+  test_dates<-if(!is.null(dates))dates[(cut+2L):length(dates)] else as.Date(NA)
   out <- data.frame(obs = obs, garch = sig, ewma = ew, roll = rv)
+  if(length(test_dates)==nrow(out))out$date<-test_dates
   out <- out[is.finite(out$obs) & out$obs > 0, , drop = FALSE]
   if (!nrow(out)) return(NULL)
 
@@ -87,8 +92,47 @@ v5_garch_oos <- function(px, split = 0.8, lambda = 0.94, roll = 21) {
   )
   tab <- tab[order(tab$QLIKE), , drop = FALSE]
 
+  # A separate, aligned 63-day block forecast. Each origin uses observations
+  # through that date only; the realized target is RMS daily return, an explicit
+  # volatility proxy rather than an observed conditional variance.
+  origins<-if(n-cut>=horizon)seq.int(cut,n-horizon,by=as.integer(horizon)) else integer(0)
+  hrows<-list()
+  for(i in origins) {
+    v<-fit$sigma2_last;ev<-mean(r[1:cut]^2)
+    if(i>cut) for(j in seq.int(cut+1L,i)) {
+      v<-w+a*r[j-1L]^2+b*v
+      ev<-lambda*ev+(1-lambda)*r[j-1L]^2
+    }
+    vg<-numeric(horizon);vg[1L]<-w+a*r[i]^2+b*v
+    if(horizon>1L)for(j in 2:horizon)vg[j]<-w+(a+b)*vg[j-1L]
+    ev_next<-lambda*ev+(1-lambda)*r[i]^2
+    lo<-max(1L,i-as.integer(roll)+1L)
+    preds<-c(GARCH=sqrt(mean(vg)),EWMA=sqrt(ev_next),ROLL21=sqrt(mean(r[lo:i]^2)))
+    realized<-sqrt(mean(r[(i+1L):(i+horizon)]^2))
+    if(!is.finite(realized)||!all(is.finite(preds))||any(preds<=0))next
+    hrows[[length(hrows)+1L]]<-data.frame(origin_index=i,observed=realized,
+      GARCH=preds["GARCH"],EWMA=preds["EWMA"],ROLL21=preds["ROLL21"])
+  }
+  horizon_table<-NULL
+  if(length(hrows)) {
+    hv<-do.call(rbind,hrows)
+    model_names<-c("GARCH(1,1)","EWMA(0.94)","21 日滾動")
+    pred_cols<-c("GARCH","EWMA","ROLL21")
+    horizon_table<-do.call(rbind,lapply(seq_along(pred_cols),function(j){
+      pred<-hv[[pred_cols[j]]];actual<-hv$observed
+      data.frame(預測期=as.integer(horizon),模型=model_names[j],
+        RMSE=sqrt(mean((pred-actual)^2)),MAE=mean(abs(pred-actual)),
+        QLIKE=mean(log(pred^2)+actual^2/pred^2),
+        預測起點數=nrow(hv),資料截止日=if(!is.null(dates))as.character(dates[cut+1L]) else NA_character_,
+        驗證起日=if(!is.null(dates))as.character(dates[min(origins)+2L]) else NA_character_,
+        驗證迄日=if(!is.null(dates))as.character(dates[min(n,max(origins)+horizon)+1L]) else NA_character_,
+        實際波動代理="63日報酬平方均值開根號；單位百分點",stringsAsFactors=FALSE)
+    }))
+  }
+
   list(table = tab, series = out, n_test = nrow(out),
-       split_date_index = cut, fit = fit)
+       horizon_table=horizon_table,split_date_index = cut, fit = fit,
+       forecast_unit="日報酬以百分點計；單日實現值為絕對報酬代理，63日實現值為報酬平方均值開根號")
 }
 
 # ------------------------------------------------------------
