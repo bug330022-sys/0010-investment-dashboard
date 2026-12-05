@@ -13,32 +13,8 @@ library(ggplot2)
 library(dplyr)
 library(tidyr)
 
-# C40: plot appearance only. Same ggplot2::theme_minimal() arguments and data.
-# This avoids light chart canvases on the dark Shiny dashboard.
+# Fixed light chart theme.
 c40_theme_minimal <- function(base_size = 12, base_family = "", ...) {
-  ggplot2::theme_minimal(base_size = base_size, base_family = base_family, ...) +
-    ggplot2::theme(
-      plot.background = ggplot2::element_rect(fill = "#112335", colour = NA),
-      panel.background = ggplot2::element_rect(fill = "#112335", colour = NA),
-      legend.background = ggplot2::element_rect(fill = "#112335", colour = NA),
-      legend.key = ggplot2::element_rect(fill = "#112335", colour = NA),
-      plot.title = ggplot2::element_text(colour = "#EAF4FB", face = "bold"),
-      plot.subtitle = ggplot2::element_text(colour = "#AAC1D0"),
-      plot.caption = ggplot2::element_text(colour = "#9BB5C7"),
-      axis.title = ggplot2::element_text(colour = "#C4D9E7"),
-      axis.text = ggplot2::element_text(colour = "#AFC7D8"),
-      panel.grid.major = ggplot2::element_line(colour = "#294459", linewidth = 0.3),
-      panel.grid.minor = ggplot2::element_line(colour = "#203749", linewidth = 0.25),
-      legend.text = ggplot2::element_text(colour = "#D0E1EB"),
-      legend.title = ggplot2::element_text(colour = "#C4D9E7"),
-      strip.text = ggplot2::element_text(colour = "#D8E9F5"),
-      strip.background = ggplot2::element_rect(fill = "#193548", colour = NA)
-    )
-}
-
-# C41: two readable chart palettes; calculations, aesthetics, and series stay untouched.
-c41_theme_dark <- c40_theme_minimal
-c41_theme_light <- function(base_size = 12, base_family = "", ...) {
   ggplot2::theme_minimal(base_size = base_size, base_family = base_family, ...) +
     ggplot2::theme(
       plot.background = ggplot2::element_rect(fill = "#FFFFFF", colour = NA),
@@ -2821,11 +2797,7 @@ ui <- fluidPage(
         
       )
     ),
-    # C40 dark theme: external CSS loaded after original v40 visual rules.
-    # Put c40_dark_theme.css inside the existing project's www/ folder.
-    tags$link(id = "c41-dark-css", rel = "stylesheet", type = "text/css", href = "c40_dark_theme.css", media = "all"),
-    tags$link(id = "c41-light-css", rel = "stylesheet", type = "text/css", href = "c41_light_theme.css", media = "not all"),
-    tags$link(rel = "stylesheet", type = "text/css", href = "c41_theme_switch.css"),
+    tags$link(id = "c41-light-css", rel = "stylesheet", type = "text/css", href = "c41_light_theme.css", media = "all"),
     # C42 final override: responsive metrics and clear action buttons in both themes.
     tags$link(rel = "stylesheet", type = "text/css", href = "c42_readability_fix.css"),
     tags$link(rel = "stylesheet", type = "text/css", href = "c43_home_layout.css"),
@@ -2842,7 +2814,6 @@ ui <- fluidPage(
     tags$link(rel = "stylesheet", type = "text/css", href = "c51_quarter_picker.css"),
     # C53: independent quarter dropdown for top comparisons; both charts start at latest quarter.
     tags$link(rel = "stylesheet", type = "text/css", href = "c53_independent_quarters.css"),
-    tags$script(src = "c41_theme_switch.js"),
     # When a collapsed Shiny chart is opened, ask Shiny to recalculate its plot width.
     tags$script(HTML("(function(){ function refresh(){ window.dispatchEvent(new Event('resize')); } document.addEventListener('toggle', function(e){ if (e.target && e.target.matches('details.c44-chart-details') && e.target.open) { setTimeout(refresh,70); setTimeout(refresh,280); } }, true); if (window.jQuery) { window.jQuery(document).on('shown.bs.tab', function(){setTimeout(refresh,100);}); } })();"))
   ),
@@ -2860,12 +2831,11 @@ ui <- fluidPage(
       "統計研究｜非投資建議｜資料更新至：",
       textOutput("header_latest_date", inline = TRUE)
     ),
-    # C49: keep the ORIGINAL v5_run_bt input ID, but move its only button
-    # beside the light/dark switch for one-click re-run from any main tab.
+    # The shared C55 action is kept in the page header for access from every tab.
     div(class = "c49-head-controls",
-      div(class = "c41-theme-switch", role = "group", `aria-label` = "網站明暗模式",
-        tags$button(id = "c41-theme-light", type = "button", `aria-pressed` = "false", "☀ 淺色"),
-        tags$button(id = "c41-theme-dark", type = "button", `aria-pressed` = "true", "☾ 深色")
+      div(class = "c49-run-group",
+        actionButton("c55_run_all", "一鍵完成全部分析", class = "btn-primary c49-run-button"),
+        uiOutput("c55_run_all_status")
       )
     )
   ),
@@ -3010,8 +2980,6 @@ div(class = "section-box",
           p("交易資料更新至：", textOutput("global_latest_date", inline=TRUE),
             "｜股票數：", textOutput("global_stock_count", inline=TRUE),
             "｜資料筆數：", textOutput("global_observation_count", inline=TRUE)),
-          actionButton("c55_run_all", "一鍵完成全部分析", class="btn-primary c55-run-all-button"),
-          uiOutput("c55_run_all_status"),
           p(class = "home-small-note", "統計研究與歷史資料試算，非投資建議。")
       )
     ),
@@ -4247,18 +4215,6 @@ tabPanel("個人模擬投資",
 
 # ============================================================
 server <- function(input, output, session) {
-  # Read the UI theme reactively *only when a chart renders*; switch modes
-  # without changing existing data/model code or any plot output IDs.
-  # This local helper shadows only the previous c40 plot appearance helper.
-  c40_theme_minimal <- function(base_size = 12, base_family = "", ...) {
-    mode <- input$c41_theme_mode
-    if (identical(mode, "light")) {
-      c41_theme_light(base_size = base_size, base_family = base_family, ...)
-    } else {
-      c41_theme_dark(base_size = base_size, base_family = base_family, ...)
-    }
-  }
-
   # v5：季度策略回測（下一交易日進場）、GARCH 診斷、樣本外評估
   c55_run_all_count <- shiny::reactiveVal(0L)
   c55_run_all_status <- shiny::reactiveVal("網站開啟後會自動執行全部分析。")
@@ -5499,9 +5455,7 @@ output$v7_home_curve <- shiny::renderPlot({
   ggplot2::ggplot(d,ggplot2::aes(x=date,y=pct,colour=label))+
     ggplot2::geom_hline(yintercept=0,linetype="dashed",colour="gray65")+
     ggplot2::geom_line(linewidth=1.2,linetype="solid")+
-    ggplot2::scale_colour_manual(values=if(identical(input$c41_theme_mode,"light"))
-      c("0010"="#226AA1","0050"="#B97825") else
-      c("0010"="#65B5F1","0050"="#F0AC58"))+
+    ggplot2::scale_colour_manual(values=c("0010"="#226AA1","0050"="#B97825"))+
     ggplot2::scale_y_continuous(labels=function(x)sprintf("%+.1f%%",x))+
     ggplot2::labs(x=NULL,y="所選季度累積報酬",colour=NULL,
                   caption="同一條逐季換股淨值：季度選擇只改顯示期間，不重算歷史持股與權重")+
@@ -12718,8 +12672,8 @@ output$v8_0050_daily_log <- shiny::renderPlot({
       
       scale_color_manual(
         values = c(
-          "投資組合" = if (identical(input$c41_theme_mode, "light")) "#226AA1" else "#65B5F1",
-          "0050" = if (identical(input$c41_theme_mode, "light")) "#B97825" else "#F0AC58"
+          "投資組合" = "#226AA1",
+          "0050" = "#B97825"
         )
       ) +
       
