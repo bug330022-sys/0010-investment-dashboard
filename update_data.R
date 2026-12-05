@@ -808,8 +808,8 @@ if (!"0050" %in% new_data$symbol) {
 # ============================================================
 
 updated_data <- bind_rows(
-  current_data,
-  new_data
+  dplyr::mutate(current_data, .c55_source_priority = 0L),
+  dplyr::mutate(new_data, .c55_source_priority = 1L)
 )
 
 
@@ -828,7 +828,8 @@ updated_data <- updated_data %>%
   
   arrange(
     symbol,
-    date
+    date,
+    desc(.c55_source_priority)
   ) %>%
   
   distinct(
@@ -836,6 +837,8 @@ updated_data <- updated_data %>%
     date,
     .keep_all = TRUE
   )
+
+updated_data <- dplyr::select(updated_data, -.c55_source_priority)
 
 
 # ============================================================
@@ -1055,3 +1058,7 @@ cat("==================================================\n")
 
 
 getwd()
+
+# C55: append an idempotent, point-in-time selection snapshot only after the
+# stock-data, CSV and metadata writes above have completed successfully.
+source("c55_daily_snapshot.R", local=TRUE)

@@ -13,6 +13,52 @@ library(ggplot2)
 library(dplyr)
 library(tidyr)
 
+# C40: plot appearance only. Same ggplot2::theme_minimal() arguments and data.
+# This avoids light chart canvases on the dark Shiny dashboard.
+c40_theme_minimal <- function(base_size = 12, base_family = "", ...) {
+  ggplot2::theme_minimal(base_size = base_size, base_family = base_family, ...) +
+    ggplot2::theme(
+      plot.background = ggplot2::element_rect(fill = "#112335", colour = NA),
+      panel.background = ggplot2::element_rect(fill = "#112335", colour = NA),
+      legend.background = ggplot2::element_rect(fill = "#112335", colour = NA),
+      legend.key = ggplot2::element_rect(fill = "#112335", colour = NA),
+      plot.title = ggplot2::element_text(colour = "#EAF4FB", face = "bold"),
+      plot.subtitle = ggplot2::element_text(colour = "#AAC1D0"),
+      plot.caption = ggplot2::element_text(colour = "#9BB5C7"),
+      axis.title = ggplot2::element_text(colour = "#C4D9E7"),
+      axis.text = ggplot2::element_text(colour = "#AFC7D8"),
+      panel.grid.major = ggplot2::element_line(colour = "#294459", linewidth = 0.3),
+      panel.grid.minor = ggplot2::element_line(colour = "#203749", linewidth = 0.25),
+      legend.text = ggplot2::element_text(colour = "#D0E1EB"),
+      legend.title = ggplot2::element_text(colour = "#C4D9E7"),
+      strip.text = ggplot2::element_text(colour = "#D8E9F5"),
+      strip.background = ggplot2::element_rect(fill = "#193548", colour = NA)
+    )
+}
+
+# C41: two readable chart palettes; calculations, aesthetics, and series stay untouched.
+c41_theme_dark <- c40_theme_minimal
+c41_theme_light <- function(base_size = 12, base_family = "", ...) {
+  ggplot2::theme_minimal(base_size = base_size, base_family = base_family, ...) +
+    ggplot2::theme(
+      plot.background = ggplot2::element_rect(fill = "#FFFFFF", colour = NA),
+      panel.background = ggplot2::element_rect(fill = "#FFFFFF", colour = NA),
+      legend.background = ggplot2::element_rect(fill = "#FFFFFF", colour = NA),
+      legend.key = ggplot2::element_rect(fill = "#FFFFFF", colour = NA),
+      plot.title = ggplot2::element_text(colour = "#244E71", face = "bold"),
+      plot.subtitle = ggplot2::element_text(colour = "#617B8E"),
+      plot.caption = ggplot2::element_text(colour = "#71879A"),
+      axis.title = ggplot2::element_text(colour = "#395E78"),
+      axis.text = ggplot2::element_text(colour = "#4B6980"),
+      panel.grid.major = ggplot2::element_line(colour = "#DCE6EE", linewidth = 0.3),
+      panel.grid.minor = ggplot2::element_line(colour = "#ECF1F5", linewidth = 0.25),
+      legend.text = ggplot2::element_text(colour = "#345C79"),
+      legend.title = ggplot2::element_text(colour = "#395E78"),
+      strip.text = ggplot2::element_text(colour = "#355B79"),
+      strip.background = ggplot2::element_rect(fill = "#EAF3F9", colour = NA)
+    )
+}
+
 options(scipen = 999)
 source("garch_model.R", local = TRUE)
 source("p10_model.R", local = TRUE)
@@ -1477,7 +1523,7 @@ other_stock_symbols <-
   )
 
 stock_colors <- c(
-  "0050" = "#CF9448"
+  "0050" = "#F0AC58"
 )
 
 if (
@@ -2774,7 +2820,31 @@ ui <- fluidPage(
         "
         
       )
-    )
+    ),
+    # C40 dark theme: external CSS loaded after original v40 visual rules.
+    # Put c40_dark_theme.css inside the existing project's www/ folder.
+    tags$link(id = "c41-dark-css", rel = "stylesheet", type = "text/css", href = "c40_dark_theme.css", media = "all"),
+    tags$link(id = "c41-light-css", rel = "stylesheet", type = "text/css", href = "c41_light_theme.css", media = "not all"),
+    tags$link(rel = "stylesheet", type = "text/css", href = "c41_theme_switch.css"),
+    # C42 final override: responsive metrics and clear action buttons in both themes.
+    tags$link(rel = "stylesheet", type = "text/css", href = "c42_readability_fix.css"),
+    tags$link(rel = "stylesheet", type = "text/css", href = "c43_home_layout.css"),
+    # C44: home-only responsive chart frames and a clearer 0010 vs 0050 hierarchy.
+    tags$link(rel = "stylesheet", type = "text/css", href = "c44_home_charts_compare.css"),
+    # C45: independent visual styles, calculations are derived from v5_bt() only.
+    tags$link(rel = "stylesheet", type = "text/css", href = "c45_official_history.css"),
+    # C47: whole-width expanded daily graphs and quarter-based controls.
+    tags$link(rel = "stylesheet", type = "text/css", href = "c47_quarter_wide_charts.css"),
+    tags$link(rel = "stylesheet", type = "text/css", href = "c48_home_original.css"),
+    # C49: compact run button in the hero and honest error/empty state.
+    tags$link(rel = "stylesheet", type = "text/css", href = "c49_header_run_and_diagnostics.css"),
+    # C51: fixed-quarter dropdowns and same-width daily plot; all prior visual themes unchanged.
+    tags$link(rel = "stylesheet", type = "text/css", href = "c51_quarter_picker.css"),
+    # C53: independent quarter dropdown for top comparisons; both charts start at latest quarter.
+    tags$link(rel = "stylesheet", type = "text/css", href = "c53_independent_quarters.css"),
+    tags$script(src = "c41_theme_switch.js"),
+    # When a collapsed Shiny chart is opened, ask Shiny to recalculate its plot width.
+    tags$script(HTML("(function(){ function refresh(){ window.dispatchEvent(new Event('resize')); } document.addEventListener('toggle', function(e){ if (e.target && e.target.matches('details.c44-chart-details') && e.target.open) { setTimeout(refresh,70); setTimeout(refresh,280); } }, true); if (window.jQuery) { window.jQuery(document).on('shown.bs.tab', function(){setTimeout(refresh,100);}); } })();"))
   ),
   
   
@@ -2789,6 +2859,14 @@ ui <- fluidPage(
       class = "hero-badge",
       "統計研究｜非投資建議｜資料更新至：",
       textOutput("header_latest_date", inline = TRUE)
+    ),
+    # C49: keep the ORIGINAL v5_run_bt input ID, but move its only button
+    # beside the light/dark switch for one-click re-run from any main tab.
+    div(class = "c49-head-controls",
+      div(class = "c41-theme-switch", role = "group", `aria-label` = "網站明暗模式",
+        tags$button(id = "c41-theme-light", type = "button", `aria-pressed` = "false", "☀ 淺色"),
+        tags$button(id = "c41-theme-dark", type = "button", `aria-pressed` = "true", "☾ 深色")
+      )
     )
   ),
   
@@ -2804,81 +2882,108 @@ tabPanel(
       "總覽",
       div(class = "section-box home-intro",
           div(class = "home-heading",
-              div(h2("0010 VS 0050"),
+              div(h2("0010 與 0050｜績效比較"),
                   p(class = "page-description", "自訂十檔組合與元大台灣50｜績效與風險對照")),
               div(class = "home-date", "資料更新至：", textOutput("v7_home_date", inline = TRUE))),
-          div(class = "home-window", "共同比較期間：", textOutput("v7_home_period", inline = TRUE)),
-          div(class = "home-compare-grid",
-              div(class = "home-side home-side-0010",
-                  h2("0010"), p("自訂十檔投資組合", class = "home-side-subtitle"),
-                  div(class = "home-stat", span("持股回溯報酬"), strong(uiOutput("v7_10_ret", inline = TRUE))),
-                  div(class = "home-stat", span("年化報酬"), strong(uiOutput("v7_10_ann", inline = TRUE))),
-                  div(class = "home-stat", span("最大回撤"), strong(uiOutput("v7_10_mdd", inline = TRUE))),
-                  div(class = "home-stat", span("年化波動"), strong(uiOutput("v7_10_vol", inline = TRUE))),
-                  div(class = "home-stat", span("Sharpe 比率"), strong(uiOutput("v7_10_sharpe", inline = TRUE)))),
-              div(class = "home-side home-center",
-                  h2("VS"), p("0010 − 0050", class = "home-side-subtitle"),
-                  div(class = "home-stat", span("超額報酬"), strong(uiOutput("v7_diff_ret", inline = TRUE))),
-                  div(class = "home-stat", span("年化報酬差"), strong(uiOutput("v7_diff_ann", inline = TRUE))),
-                  div(class = "home-stat", span("最大回撤差"), strong(uiOutput("v7_diff_mdd", inline = TRUE))),
-                  div(class = "home-stat", span("年化波動差"), strong(uiOutput("v7_diff_vol", inline = TRUE))),
-                  div(class = "home-stat", span("Sharpe 差"), strong(uiOutput("v7_diff_sharpe", inline = TRUE)))),
-              div(class = "home-side home-side-0050",
-                  h2("0050"), p("元大台灣50 ETF", class = "home-side-subtitle"),
-                  div(class = "home-stat", span("持股回溯報酬"), strong(uiOutput("v7_50_ret", inline = TRUE))),
-                  div(class = "home-stat", span("年化報酬"), strong(uiOutput("v7_50_ann", inline = TRUE))),
-                  div(class = "home-stat", span("最大回撤"), strong(uiOutput("v7_50_mdd", inline = TRUE))),
-                  div(class = "home-stat", span("年化波動"), strong(uiOutput("v7_50_vol", inline = TRUE))),
-                  div(class = "home-stat", span("Sharpe 比率"), strong(uiOutput("v7_50_sharpe", inline = TRUE))))
+          div(class = "c53-stats-quarter-control",
+              selectInput("c53_stats_quarter", "績效比較｜選擇季度：",
+                choices=c("歷史績效準備中"="waiting"), selected="waiting", width="100%")),
+          div(class = "home-window", "績效統計基準期間：", textOutput("v7_home_period", inline = TRUE)),
+          # C44: 0010 and 0050 are the compared subjects. VS is a small separator,
+          # while the original five difference metrics remain in a secondary strip.
+          div(class = "home-compare-grid c44-compare-wrap",
+              div(class = "c44-compare-pair",
+                  div(class = "home-side home-side-0010",
+                      h2("0010"), p("自訂十檔投資組合", class = "home-side-subtitle"),
+                      div(class = "home-stat", span("策略累積淨報酬"), strong(uiOutput("v7_10_ret", inline = TRUE))),
+                      div(class = "home-stat", span("年化報酬"), strong(uiOutput("v7_10_ann", inline = TRUE))),
+                      div(class = "home-stat", span("每日最大回撤"), strong(uiOutput("v7_10_mdd", inline = TRUE))),
+                      div(class = "home-stat", span("年化波動"), strong(uiOutput("v7_10_vol", inline = TRUE))),
+                      div(class = "home-stat", span("Sharpe 比率"), strong(uiOutput("v7_10_sharpe", inline = TRUE)))),
+                  div(class = "c44-vs-marker", span("VS")),
+                  div(class = "home-side home-side-0050",
+                      h2("0050"), p("元大台灣50 ETF", class = "home-side-subtitle"),
+                      div(class = "home-stat", span("0050 同期累積報酬"), strong(uiOutput("v7_50_ret", inline = TRUE))),
+                      div(class = "home-stat", span("年化報酬"), strong(uiOutput("v7_50_ann", inline = TRUE))),
+                      div(class = "home-stat", span("每日最大回撤"), strong(uiOutput("v7_50_mdd", inline = TRUE))),
+                      div(class = "home-stat", span("年化波動"), strong(uiOutput("v7_50_vol", inline = TRUE))),
+                      div(class = "home-stat", span("Sharpe 比率"), strong(uiOutput("v7_50_sharpe", inline = TRUE))))
+              ),
+              div(class = "c44-diff-panel",
+                  div(class = "c44-diff-title", strong("比較差額"), span("0010 − 0050｜差額與比率差")),
+                  div(class = "c44-diff-metrics",
+                      div(class = "home-stat", span("超額報酬"), strong(uiOutput("v7_diff_ret", inline = TRUE))),
+                      div(class = "home-stat", span("年化報酬差"), strong(uiOutput("v7_diff_ann", inline = TRUE))),
+                      div(class = "home-stat", span("回撤差"), strong(uiOutput("v7_diff_mdd", inline = TRUE))),
+                      div(class = "home-stat", span("波動差"), strong(uiOutput("v7_diff_vol", inline = TRUE))),
+                      div(class = "home-stat", span("Sharpe 差"), strong(uiOutput("v7_diff_sharpe", inline = TRUE))))
+              )
           ),
-          p(class = "home-small-note", "報酬數字：正向柔綠、負向柔紅。差額以百分點（pp）表示；風險指標不以正負代表好壞。"),
-          div(class = "home-qualifier",
-              "比較口徑：0010 為目前十檔名單及權重的本期回溯持有試算，非歷史各期實際選股績效；",
-              "未扣交易成本。完整的下一交易日進場、含成本季度策略回測請見「模型驗證 → 季度策略回測」。")
+          p(class = "home-small-note", "0010 為季末評分、下一交易日換股的連續每日淨值；0050 同期比較。進行中季度為尚未結算的暫估績效，不計入正式季度勝率。報酬差以百分點（pp）表示。"),
+          div(class = "home-qualifier", "歷史策略回測：含買賣手續費、稅與滑價；如未提供歷史 0050 成分名單，仍屬當前成分股池的歷史代理研究，可能有存活者偏誤。")
       ),
+      # C43: two independent home columns; no more cross-row height reservations.
+      div(class = "c43-home-grid",
+        div(class = "c43-home-main",
       div(class = "section-box",
           h2("0010 與 0050 累積報酬走勢"),
-          p(class = "page-description", "選擇任意日期範圍，兩者都從選定區間的首個共同交易日 0% 開始。0010 採目前持股與權重回溯試算，非歷史逐期回測。"),
-          dateRangeInput("v9_curve_range", "累積報酬圖｜選擇起訖日期：",
-                         start=max(data_min_date, data_max_date-365), end=data_max_date,
-                         min=data_min_date, max=data_max_date, format="yyyy-mm-dd", separator=" 至 ", language="zh-TW"),
+          p(class = "page-description", "0010 與 0050 沿用相同歷史策略淨值；季度選單只切換觀看區間、不重新選股。預設顯示最新追蹤季度；『已完成』納入正式回測，『進行中』僅暫估至最新有效收盤日，不列入正式季勝率。"),
+          selectInput("c51_curve_scope", "累積報酬圖｜選擇季度：",
+                      choices=c("歷史績效準備中"="waiting"), selected="waiting", width="100%"),
           textOutput("v9_curve_actual_range"),
-          plotOutput("v7_home_curve", height = "420px")),
-      tags$details(class = "method-details v25-home-expand", tags$summary("展開每日報酬波動對照"),
+          uiOutput("c49_home_curve_view")),
+      tags$details(class = "method-details v25-home-expand c44-chart-details", tags$summary("展開每日報酬波動對照"),
 div(class = "section-box",
           h2("日對數報酬率｜0010 與 0050"),
-          p(class = "page-description", "兩圖使用同一組日期與共同縱軸尺度，可獨立於上方的累積報酬圖調整期間。0010 為目前持股與權重的回溯試算。"),
-          dateRangeInput("v9_daily_range", "日對數報酬圖｜選擇起訖日期：",
-                         start=max(data_min_date, data_max_date-126), end=data_max_date,
-                         min=data_min_date, max=data_max_date, format="yyyy-mm-dd", separator=" 至 ", language="zh-TW"),
+          p(class = "page-description", "每日對數報酬沿用同一份連續淨值；可單獨選擇已完成季度或進行中季度。進行中僅顯示最新可得收盤資料，未計尚未發生的平倉成本；不會混入正式季度勝率。"),
+          selectInput("c51_daily_quarter", "每日對數報酬圖｜選擇季度：",
+                      choices=c("歷史績效準備中"="waiting"), selected="waiting", width="100%"),
           textOutput("v9_daily_actual_range"),
-          fluidRow(
-            column(6, h3("0010｜日對數報酬率"), plotOutput("v8_p10_daily_log", height = "290px")),
-            column(6, h3("0050｜日對數報酬率"), plotOutput("v8_0050_daily_log", height = "290px"))
-          ))),
-      div(class = "section-box",
+          fluidRow(class = "c47-daily-plot-row",
+            column(6, h3("0010｜日對數報酬率"), div(class = "c44-chart-frame c47-daily-plot", plotOutput("v8_p10_daily_log", height = "360px"))),
+            column(6, h3("0050｜日對數報酬率"), div(class = "c44-chart-frame c47-daily-plot", plotOutput("v8_0050_daily_log", height = "360px")))
+          )))
+        ),
+        div(class = "c43-home-side",
+      div(class = "section-box c42-market",
           h2("0050 近期市場概況"),
-          fluidRow(
-            column(4, div(class = "info-card accent-blue", div(class = "info-card-title", "均線趨勢"), h3(class = "info-card-value", textOutput("market_0050_trend", inline = TRUE)))),
-            column(4, div(class = "info-card accent-purple", div(class = "info-card-title", "14 日 RSI"), h3(class = "info-card-value", textOutput("market_0050_rsi", inline = TRUE)))),
-            column(4, div(class = "info-card accent-amber", div(class = "info-card-title", "近期波動狀態"), h3(class = "info-card-value", textOutput("market_0050_vol_state", inline = TRUE))))
-          ),
-          fluidRow(
-            column(3, div(class = "info-card", div(class = "info-card-title", "0050 調整後價格"), h3(class = "info-card-value", textOutput("market_0050_price", inline = TRUE)))),
-            column(3, div(class = "info-card", div(class = "info-card-title", "0050 最新日對數報酬"), h3(class = "info-card-value", uiOutput("v8_market_log_return", inline = TRUE)))),
-            column(3, div(class = "info-card", div(class = "info-card-title", "年初至今報酬"), h3(class = "info-card-value", uiOutput("v8_market_ytd", inline = TRUE)))),
-            column(3, div(class = "info-card", div(class = "info-card-title", "50 檔漲跌家數"), h3(class = "info-card-value", textOutput("market_breadth", inline = TRUE))))
+          div(class = "c43-market-grid",
+              div(class = "info-card accent-blue",
+                  div(class = "info-card-title", "均線趨勢"),
+                  h3(class = "info-card-value", textOutput("market_0050_trend", inline = TRUE))),
+              div(class = "info-card accent-purple",
+                  div(class = "info-card-title", "14 日 RSI"),
+                  h3(class = "info-card-value", textOutput("market_0050_rsi", inline = TRUE))),
+              div(class = "info-card accent-amber",
+                  div(class = "info-card-title", "近期波動狀態"),
+                  h3(class = "info-card-value", textOutput("market_0050_vol_state", inline = TRUE))),
+              div(class = "info-card",
+                  div(class = "info-card-title", "0050 調整後價格"),
+                  h3(class = "info-card-value", textOutput("market_0050_price", inline = TRUE))),
+              div(class = "info-card",
+                  div(class = "info-card-title", "0050 最新日對數報酬"),
+                  h3(class = "info-card-value", uiOutput("v8_market_log_return", inline = TRUE))),
+              div(class = "info-card",
+                  div(class = "info-card-title", "年初至今報酬"),
+                  h3(class = "info-card-value", uiOutput("v8_market_ytd", inline = TRUE))),
+              div(class = "info-card",
+                  div(class = "info-card-title", "50 檔漲跌家數"),
+                  h3(class = "info-card-value", textOutput("market_breadth", inline = TRUE)))
           ),
           tags$details(class = "method-details",
                        tags$summary("變更市場觀察日期"),
                        dateInput("market_observation_date", "市場觀察日期", value=data_max_date,
-                                 min=data_min_date, max=data_max_date, format="yyyy-mm-dd", language="zh-TW", weekstart=1)),
+                                  min=data_min_date, max=data_max_date, format="yyyy-mm-dd", language="zh-TW", weekstart=1)),
+          p(class = "time-info", textOutput("market_observation_status")),
+          p(class = "home-small-note", "期間定義：均線使用最近 20／60 個有效收盤日；RSI 使用最近 14 個價格變動；波動狀態比較最近 21 日與完整 252 日報酬；年初至今使用同一截止日；漲跌家數只計觀察日有有效報酬的股票。"),
           p(class = "home-small-note", "均線、RSI、波動狀態僅供描述市場，不是買賣訊號。")
+      )
+        )
       ),
-      tags$details(class = "method-details v25-home-expand", tags$summary("展開成分股近 30 日漲跌排名"),
+      tags$details(class = "method-details v25-home-expand c44-chart-details c44-rank-details", tags$summary("展開成分股近 30 日漲跌排名"),
 div(class = "section-box",
           h2("近 30 個交易日成分股漲跌幅"),
-          plotOutput("market_30d_return_ranking", height = "700px")
+          div(class = "c44-chart-frame c44-rank-frame", plotOutput("market_30d_return_ranking", height = "700px"))
       )),
       div(class = "section-box",
           h2("0010 本期持股與權重"),
@@ -2905,6 +3010,8 @@ div(class = "section-box",
           p("交易資料更新至：", textOutput("global_latest_date", inline=TRUE),
             "｜股票數：", textOutput("global_stock_count", inline=TRUE),
             "｜資料筆數：", textOutput("global_observation_count", inline=TRUE)),
+          actionButton("c55_run_all", "一鍵完成全部分析", class="btn-primary c55-run-all-button"),
+          uiOutput("c55_run_all_status"),
           p(class = "home-small-note", "統計研究與歷史資料試算，非投資建議。")
       )
     ),
@@ -2965,10 +3072,16 @@ tabPanel(
                   span(class = "g10-v13-block-num", "03"),
                   h4("本期選股結果｜完整評分")
                 ),
-                p(class = "g10-v13-block-sub", "只留一張完整表格：排名、股票、產業、0010 分、動能分、風險分、GARCH 比值、配置權重與模擬金額。"),
+                p(class = "g10-v13-block-sub", "依資料日期切換季初目標、季初建倉後的自然漂移實際持倉，或每日重算的最新建議；實際權重超過 20% 不會單獨觸發交易。"),
+                selectInput("g10_weight_view", "權重檢視",
+                  choices=c("當季季初目標權重"="quarter_target",
+                    "當日實際持倉權重"="actual_holdings",
+                    "當日最新建議權重"="latest_recommendation"),
+                  selected="latest_recommendation",width="100%"),
+                uiOutput("g10_weight_view_meta"),
                 div(class = "g10-v12-table-wrap", tableOutput("g10_weights")),
                 p(class = "g10-v12-table-foot",
-                  "分數代表選股評價，不是預測漲幅。若尚未執行 GARCH 估計，比值可能顯示「—」；投入金額僅供模擬。")
+                  "分數代表選股評價，不是預測漲幅。最新建議使用當日以前資料；正式季度績效仍只使用各季評分日凍結的持股與目標權重。")
               ),
               div(class = "g10-v13-block g10-v13-chart",
                 div(class = "g10-v13-block-top",
@@ -2991,6 +3104,10 @@ tabPanel(
                     span(class = "when-open", "收合內容 ▴"))
                 ),
                 div(class = "g10-v10-expand-body",
+                  h3("正式回測｜季度換手與交易成本"),
+                  p(class="g10-v10-subtle", "首次建倉獨立列示。季度目標權重單邊換手率＝0.5×Σ|新目標權重－調整前自然漂移權重|；成交金額換手率＝該日買進與賣出總額／交易前投資組合淨值。每日股價造成的權重漂移不列為交易。"),
+                  uiOutput("g10_quarter_turnover_summary"),
+                  div(class="g10-v12-table-wrap",tableOutput("g10_quarter_turnover_table")),
                   h3("本期換股摘要"),
                   fluidRow(
                     column(3, div(class = "info-card",
@@ -3036,6 +3153,11 @@ tabPanel(
                     div(class = "g10-v14-summary-card",
                       span("目前模擬總市值"), uiOutput("g10_v14_track_value"))
                   ),
+                  h4(class="g10-v14-title","再平衡時點比較｜上季續抱、本季正式 0010、0050"),
+                  p(class="g10-v14-explain", "三組使用同一當季正式成交日、相同 NT$100 萬起始資金與相同截止日。上季續抱組依上一季持股在成交日前的自然漂移權重起算；本季 0010 採正式季初目標權重。當日最新建議只列為配置差異，不回填成過去持倉。"),
+                  uiOutput("g10_rebalance_compare_meta"),
+                  div(class="g10-v12-table-wrap",tableOutput("g10_rebalance_compare_table")),
+                  div(class="g10-v12-table-wrap",tableOutput("g10_rebalance_weights")),
                   h4(class = "g10-v14-title", "同一批股票｜三種資金配置比較"),
                   p(class = "g10-v14-explain",
                     "固定選股名單、起始日期、投入金額與單檔上限，只比較資金分配方式。標記「目前」的是上方選用的配置。"),
@@ -3136,18 +3258,17 @@ tabPanel(
             "季度策略回測",
             div(class = "g18-panel",
               h3("0010 季度再平衡回測"),
-              p(class = "g18-intro", "每季依當時資料選股、於次一交易日進場，觀察扣除成本後是否優於 0050。可按評分年度查看季度結果。"),
-              div(class = "g18-warning", "年份依「評分日」分組，不是日曆年度報酬；部分季度的成交至出場期間可能跨年。"),
-              actionButton("v5_run_bt", "執行完整季度回測", class = "btn-primary"),
-              p(class = "g18-hint", "只在按下按鈕時執行回測；後續切換年份直接篩選結果，不會重新運算。歷史波動風險依既有模型使用 EWMA（λ = 0.94），並非每季完整 GARCH 估計。"),
+              p(class = "g18-intro", "每季依當時可得資料評分，於下一個可成交交易日建倉，依實際成交季度標示。可按實際持有年度查看季度結果。"),
+              div(class = "g18-warning", "年度依實際成交日（持有季度）分組；評分日、成交日及出場日會另外列出。跨年持有期間歸入成交日所在年度。"),
+              p(class = "g18-hint", "每個歷史評分日只使用當時以前的價格，並估計該季 GARCH 風險比後納入原有風險分；失敗或不收斂時明確採中性 50 分備援。歷史 GARCH 結果以資料窗雜湊快取。"),
               div(class = "g18-control-row",
-                selectInput("g18_bt_year", "查看評分年度", choices = c("全部年度" = "all"),
+                selectInput("g18_bt_year", "查看實際持有年度", choices = c("全部年度" = "all"),
                   selected = "all", width = "100%")
               ),
               uiOutput("g18_bt_summary"),
               p(class = "g18-hint", "累積報酬差距＝0010 扣成本累積報酬－0050 同期累積報酬，單位為「百分點」；勝率則代表贏過 0050 的季度比例，兩者可能不同方向。"),
-              h4("各評分年度的 0010／0050 報酬"),
-              p(class = "g18-hint", "將同一評分年度內的季度報酬複利串接；不是按 1 月 1 日至 12 月 31 日計算。"),
+              h4("各持有年度的 0010／0050 報酬"),
+              p(class = "g18-hint", "將同一成交年度內的季度報酬複利串接；不是按 1 月 1 日至 12 月 31 日計算。"),
               plotOutput("g18_bt_year_plot", height = "330px"),
               div(class = "g18-table-wrap", uiOutput("g18_bt_year_table")),
               h4(textOutput("g18_bt_quarter_title", inline = TRUE)),
@@ -3162,8 +3283,8 @@ tabPanel(
                 ),
                 div(class = "g18-detail-content",
                   p(class = "g18-hint", "以下是原本的「全回測期間」指標與淨值，不隨年份選單改變；避免把局部年度與完整期間混淆。"),
-                  h4("原版排名指標（Spread 尚待修正）"),
-                  p(class="v25-rank-warning", "原版 Spread 的分組使用事後實際報酬，不能據此宣稱高分股票勝過低分股票。本版保留原回測結果不改公式；評估選股時請改看『選股有效性』的歷史實際名次與獨立排名比較。"),
+                  h4("歷史排名有效性（評分日前分組）"),
+                  p(class="v25-rank-warning", "Top10 與 Bottom10 在評分日依既有合成分數事先固定，再比較其後續報酬；不以事後報酬挑選分組。歷史成分股仍可能受存活者偏誤影響。"),
                   tableOutput("v5_bt_acc"),
                   div(class = "plot-explanation", textOutput("v5_bt_result", inline = TRUE)),
                   h4("全期間績效摘要"), tableOutput("v5_bt_stats"),
@@ -3236,7 +3357,7 @@ div(
       h3("排名的歷史有效性比較", class = "rank-lab-section"),
             p(class = "page-description",
               "比較純動能、純風險、各半、現行 70／30，以及目前自訂比例：每季依當時資料評分，下一交易日開始觀察未來 63 個交易日。"),
-            actionButton("rank_lab_run_history", "執行歷史比較", class = "btn-primary"),
+      p(class="page-description", "歷史比較由封面的一鍵分析同步執行。"),
             div(style = "margin-top:12px;", textOutput("rank_lab_history_status")),
             tableOutput("rank_lab_history_table"),
             div(class = "plot-explanation",
@@ -3244,7 +3365,14 @@ div(
                 tags$br(),
                 "IC 為當期分數與未來 63 日報酬的 Spearman 相關；Top10 − Bottom10 依當期評分排序，不使用未來報酬挑選 Bottom10。",
                 tags$br(),
-                "歷史分數在缺少各期 GARCH 預測時沿用既有中性 50 分設定；樣本依目前的 0050 成分股清單回溯，存在成分股存活者偏誤。")
+                "正式季度策略每季使用評分日以前資料估計 GARCH；估計失敗才明示採中性 50 分備援。歷史樣本仍依目前 0050 成分股代理池，存在存活者偏誤。"),
+      h3("04｜策略時間順序驗證（固定 70／30 與季度規則）"),
+      p(class="page-description", "以 2022-01-01 作歷史分界：開發參考期只納入出場日早於分界的完整季度；後段保留測試只納入評分日及成交日均不早於分界的完整季度。跨越分界的持有季單獨排除並計數。參數不依測試期績效調整。這段歷史資料已在本研究中查看，故標示為歷史保留測試，不宣稱完全獨立樣本外。"),
+      p(class="page-description", "時間順序驗證由封面的一鍵分析同步執行。"),
+      uiOutput("c55_oos_meta"),
+      div(class="g18-table-wrap",tableOutput("c55_oos_table")),
+      p(class="page-description", "未來前瞻驗證另依更新流程每日保存選股快照；歷史重算不會冒充當時實際保存的訊號。前瞻樣本需在快照產生後等待未來報酬成熟，再另行評估。"),
+      uiOutput("c55_forward_snapshot_status")
     )
   )
 ),
@@ -3362,7 +3490,7 @@ tabPanel(
                                   "近 6 年（1,500 個交易日）" = 1500),
                       selected = 1000, width = "100%")),
                   div(class = "g21-run-action",
-                    actionButton("g10_run_all", "執行全體 GARCH 估計", class = "btn-primary"))
+                    span(class="g21-run-note", "全體 GARCH 估計由封面的一鍵分析執行。"))
                 ),
                 div(class = "g21-setup-cards",
                   div(class = "g21-setup-card",
@@ -3405,14 +3533,14 @@ tabPanel(
         class = "section-box v15-validation",
         h2("波動預測誤差｜哪種方法比較準？"),
         p(class = "v15-lead",
-          "使用相同的樣本外比較規則，檢查 GARCH、EWMA 和 21 日滾動法的預測誤差。先看全體，再選個股深入分析。"),
+          "分開比較單日波動代理與 63 日平均波動預測。每一預測期內，三種模型共用訓練資料截止日、預測起點、驗證區間、實際波動代理及誤差單位。"),
 
         div(class = "v22-block v22-top",
           h3(class = "v22-title", "01｜全體模型比較"),
           p(class = "v22-desc",
             "比較目前 0050 成分股在樣本外期間的預測表現，觀察哪種方法在更多股票上誤差較小。"),
           div(class = "v22-controls",
-            actionButton("v22_run_all_oos", "執行全體樣本外比較", class = "btn-primary"),
+            span(class="v22-note", "全體樣本外比較由封面的一鍵分析執行。"),
             span(class = "v22-note", "按下後才執行；切換單檔股票不會重跑全體。")),
           uiOutput("v22_all_status"),
           uiOutput("v22_all_kpis"),
@@ -3439,6 +3567,9 @@ tabPanel(
             "MAE 是平均絕對誤差；RMSE 對較大的誤差更敏感，兩者單位都是日報酬的百分點。",
             "QLIKE 是波動預測的另一種誤差衡量，可能為負值，不能當作百分比。",
             "三項皆越低越好；平均數均以相同一批有效股票等權計算。"),
+          h4("未來 63 日波動｜非重疊樣本外區塊"),
+          p(class="v23-howto", "每個預測起點只使用當時以前資料；下一個 63 交易日的預測以 GARCH 多步遞迴、EWMA 條件變異數與近 21 日波動建立。驗證目標為未來 63 日報酬平方均值開根號（百分點），是實現波動代理。表中 MAE／RMSE／QLIKE 只在相同預測期、相同起點及同一檔有效股票內比較；日期範圍因個股上市日不同而異。"),
+          div(class="v22-table-scroll",tableOutput("v22_all_horizon_table")),
           uiOutput("v22_all_conclusion"),
           tags$details(class = "v15-detail",
             tags$summary(
@@ -3452,7 +3583,7 @@ tabPanel(
               downloadButton("v22_all_download", "下載全體比較 CSV"))
           ),
           p(class = "v15-footnote",
-            "使用各檔股票自己的前 80% 歷史資料估計、後 20% 樣本外測試；資料不足、估計未收斂或指標無效者不納入平均。此結果不等於未來 63 日預測的事後驗證，也不代表已證實統計顯著。")
+            "使用各檔股票自己的前 80% 歷史資料估計、後 20% 樣本外測試；資料不足、估計未收斂或指標無效者不納入平均。單日結果以 |日報酬| 為代理，63 日結果另列且不和單日誤差混比。誤差差異不代表統計顯著。")
         ),
 
         div(class = "v22-block",
@@ -3481,6 +3612,9 @@ tabPanel(
           tableOutput("v5_goos_tab"),
           p(class = "v23-howto", tags$strong("先看表格： "),
             "RMSE、MAE、QLIKE 都是誤差指標，數值越低越好。先用 QLIKE 看三種方法的排名，再看另外兩項是否支持相同結論。"),
+          h4("單日與未來 63 日波動預測分開比較"),
+          p(class="v23-howto", "單日目標是 |日報酬|；63 日目標是未來 63 筆日報酬平方均值開根號。GARCH、EWMA、21 日滾動法使用相同預測起點、資料截止日、63 日驗證區塊與百分點單位。63 日區塊不重疊；樣本數代表預測起點數。實現值是波動代理，並非可直接觀察到的條件變異數。"),
+          div(class="v22-table-scroll",tableOutput("v5_goos_horizon_table")),
           h4("單檔逐日波動：實際幅度與模型預測"),
           plotOutput("v22_single_all_plot", height = "320px"),
           p(class = "v23-howto", tags$strong("這張折線圖怎麼看？ "),
@@ -3986,6 +4120,10 @@ tabPanel(
         ),
         h3("目前資料清單與有效期間"),
         tableOutput("stock_table"),
+        h3("匯入歷史 0050 成分股資料"),
+        p(class="page-description", "CSV 欄位需包含 symbol、effective_from、effective_to；日期格式 YYYY-MM-DD。只使用您提供且通過日期檢查的資料，不會自行補造歷史名單。"),
+        fileInput("c55_membership_upload", "歷史成分股 CSV", accept=".csv"),
+        textOutput("c55_membership_status"),
         h3("研究限制"),
         div(class="warning-note", "0050 成分股會隨時間調整；若以目前成分股回溯過去，可能產生存活者偏誤（Survivorship Bias）。此外，所有統計結果都會受到研究期間、資料品質與市場狀態影響。")
       )
@@ -4012,7 +4150,7 @@ h3(class = "v15-more-title", "完整統計資料"),
             h4("全部成分股：GARCH 收斂狀況"),
             p(class = "v15-plain-note", "此項需要手動執行，完成後才顯示全體結果。"),
             fluidRow(
-              column(6, actionButton("v5_run_gall", "執行全體收斂檢查", class = "btn-primary")),
+              column(6, span(class="v15-window-note", "全體收斂檢查由封面的一鍵分析執行。")),
               column(6, div(class = "v15-window-note", "估計視窗與「模型驗證 → GARCH 波動預測 → 單檔預測」相同"))
             ),
             tableOutput("v5_gall_summary"),
@@ -4035,7 +4173,7 @@ h3(class = "v15-more-title", "完整統計資料"),
                                     selected = "2330")),
               column(4, div(class = "v15-window-note", strong("樣本："),
                             textOutput("v4ts_n", inline = TRUE))),
-              column(4, actionButton("v4ts_run_persist", "計算動能持續性", class = "btn-primary"))
+              column(4, span(class="v15-window-note", "動能持續性由封面的一鍵分析執行。"))
             ),
             p(class = "v15-plain-note", "時間序列檢定標的可獨立選擇，不會改動上方 GARCH 預測比較的股票。"),
             p(class = "v23-howto", tags$strong("這裡的樣本 n 是什麼？ "),
@@ -4059,9 +4197,34 @@ h3(class = "v15-more-title", "完整統計資料"),
         div(class = "v15-scope-note",
             strong("判讀原則："),
             "預測誤差與殘差檢定回答的是不同問題。誤差較小不等於差異具有統計顯著性；檢定未發現異常也不代表預測一定準確。")
+            )
           )
-        )
-      )
+),
+tabPanel("個人模擬投資",
+  div(class="section-box v25-main-lead",
+    h2("0010 個人模擬投資"),
+    p("使用指定日期以前已知的選股資訊，在下一個可成交交易日以理論調整後價格建倉；此模擬獨立於正式季度回測，不會改寫策略績效。"),
+    fluidRow(
+      column(3,numericInput("c55_sim_capital","初始投入金額（NT$）",value=1000000,min=10000,step=10000)),
+      column(3,dateInput("c55_sim_entry","希望進場日期",value=data_max_date,format="yyyy-mm-dd",language="zh-TW")),
+      column(3,selectInput("c55_sim_source","進場配置",choices=c("進場前最新建議配置"="recommendation","當季正式持倉配置"="official"),selected="recommendation")),
+      column(3,selectInput("c55_sim_rebalance","買入後方式",choices=c("持續持有"="hold","每季重新選股及配置"="quarterly"),selected="hold"))
+    ),
+    fluidRow(
+      column(4,dateInput("c55_sim_end","模擬結束日期",value=data_max_date,format="yyyy-mm-dd",language="zh-TW")),
+      column(4,p(class="page-description","模擬結果由封面的一鍵分析同步更新。")),
+      column(4,uiOutput("c55_sim_meta"))
+    ),
+    h3("0010 與 0050 每日資產淨值"),
+    plotOutput("c55_sim_plot",height="360px"),
+    tableOutput("c55_sim_summary"),
+    h3("每日資產、累積報酬及持倉"),
+    div(class="g18-table-wrap",tableOutput("c55_sim_curve")),
+    h3("模擬交易紀錄"),
+    div(class="g18-table-wrap",tableOutput("c55_sim_trades")),
+    p(class="page-description","理論總報酬模擬使用調整後價格及網站既有交易成本假設；未建模整數股數、券商對帳及個別公司行動明細。歷史重算的訊號會標示其性質，不代表當時已有保存快照。")
+  )
+)
     )
   ),
   
@@ -4084,9 +4247,124 @@ h3(class = "v15-more-title", "完整統計資料"),
 
 # ============================================================
 server <- function(input, output, session) {
-  
+  # Read the UI theme reactively *only when a chart renders*; switch modes
+  # without changing existing data/model code or any plot output IDs.
+  # This local helper shadows only the previous c40 plot appearance helper.
+  c40_theme_minimal <- function(base_size = 12, base_family = "", ...) {
+    mode <- input$c41_theme_mode
+    if (identical(mode, "light")) {
+      c41_theme_light(base_size = base_size, base_family = base_family, ...)
+    } else {
+      c41_theme_dark(base_size = base_size, base_family = base_family, ...)
+    }
+  }
+
   # v5：季度策略回測（下一交易日進場）、GARCH 診斷、樣本外評估
+  c55_run_all_count <- shiny::reactiveVal(0L)
+  c55_run_all_status <- shiny::reactiveVal("網站開啟後會自動執行全部分析。")
+  shiny::observeEvent(input$c55_run_all, {
+    c55_run_all_count(c55_run_all_count()+1L)
+  },ignoreInit=TRUE)
+  output$c55_run_all_status <- shiny::renderUI({
+    tags$div(class="time-info",c55_run_all_status())
+  })
+  session$onFlushed(function() {
+    if(c55_run_all_count()==0L)c55_run_all_count(1L)
+  },once=TRUE)
+  c55_membership_epoch <- shiny::reactiveVal(0L)
+  c55_membership_status <- shiny::reactiveVal("尚未匯入歷史成分股資料；回測使用目前股票池作歷史代理。")
+  source("c55_simulation.R", local = TRUE)
   source("v5_server.R", local = TRUE)
+
+  output$c55_membership_status <- shiny::renderText(c55_membership_status())
+  shiny::observeEvent(input$c55_membership_upload, {
+    f <- input$c55_membership_upload$datapath
+    shiny::req(length(f)==1L,file.exists(f))
+    tryCatch({
+      x <- utils::read.csv(f,stringsAsFactors=FALSE,colClasses="character",fileEncoding="UTF-8")
+      required <- c("symbol","effective_from","effective_to")
+      if(!all(required%in%names(x)))stop("CSV 必須有 symbol、effective_from、effective_to 三欄。")
+      x <- x[,required,drop=FALSE]
+      x$symbol <- trimws(x$symbol)
+      x$symbol <- ifelse(grepl("^[0-9]{1,4}$",x$symbol),sprintf("%04d",as.integer(x$symbol)),x$symbol)
+      x$effective_from <- as.Date(x$effective_from)
+      x$effective_to <- as.Date(ifelse(is.na(x$effective_to)|!nzchar(x$effective_to),"9999-12-31",x$effective_to))
+      if(anyNA(x$effective_from)||anyNA(x$effective_to)||any(x$effective_from>x$effective_to)||
+         any(!grepl("^[0-9]{4}$",x$symbol)))stop("股票代碼或有效日期格式錯誤。")
+      x<-x[order(x$symbol,x$effective_from),,drop=FALSE]
+      for(sym in unique(x$symbol)) {
+        z<-x[x$symbol==sym,,drop=FALSE]
+        if(nrow(z)>1L&&any(z$effective_from[-1L]<=z$effective_to[-nrow(z)]))
+          stop(paste0("",sym," 的有效期間重疊，請先修正 CSV。"))
+      }
+      dir.create("data",showWarnings=FALSE,recursive=TRUE)
+      target<-"data/0050_membership_history.csv"
+      tmp<-tempfile("membership_",tmpdir="data",fileext=".csv")
+      utils::write.csv(x,tmp,row.names=FALSE,fileEncoding="UTF-8")
+      if(!file.rename(tmp,target)){if(!file.copy(tmp,target,overwrite=TRUE))stop("無法寫入成分股檔案。");unlink(tmp)}
+      c55_membership_epoch(c55_membership_epoch()+1L)
+      c55_membership_status(paste0("已匯入 ",nrow(x)," 筆有效期間，涵蓋 ",length(unique(x$symbol))," 檔股票；請核實來源與生效日。"))
+    },error=function(e)c55_membership_status(paste0("匯入失敗：",conditionMessage(e))))
+  },ignoreInit=TRUE)
+
+  c55_simulation <- shiny::eventReactive(c55_run_all_count(), {
+    dsim<-as.data.frame(data());dsim$date<-as.Date(dsim$date);dsim$symbol<-as.character(dsim$symbol)
+    capital<-as.numeric(input$c55_sim_capital)
+    shiny::validate(shiny::need(is.finite(capital)&&capital>0,"請輸入有效的投入金額。"))
+    sim_cache<-new.env(parent=emptyenv())
+    score_provider<-function(signal_date,kind="recommendation") {
+      signal_date<-as.Date(signal_date)
+      # Official quarterly mode rates only at the quarter-end before entry;
+      # recommendation mode uses the latest information available at the signal date.
+      score_date<-signal_date
+      if(identical(kind,"official")) {
+        cal<-sort(unique(dsim$date[dsim$symbol=="0050"]))
+        qend_dates<-cal[v5_quarter_ends(cal)]
+        prior_qend<-qend_dates[qend_dates<=signal_date]
+        if(length(prior_qend))score_date<-max(prior_qend)
+      }
+      available<-dsim[dsim$date<=score_date & dsim$symbol!="0050",,drop=FALSE]
+      gt<-v5_garch_snapshot(available,score_date,sim_cache,cache_path="data/garch_quarter_cache.rds")
+      sc<-v4_score_table(available,end_date=score_date,garch_tbl=gt)
+      picked<-if(is.null(sc))NULL else v4_pick(sc,10,max_industry=3)
+      if(is.null(picked)||nrow(picked)!=10L)stop(paste0("",score_date," 依當時資料不足以選出 10 檔。"))
+      v4_weights(picked,scheme="inv_vol",cap=.20)
+    }
+    c55_simulate_pair(dsim,input$c55_sim_entry,input$c55_sim_end,capital,
+      reselect_quarterly=identical(input$c55_sim_rebalance,"quarterly"),
+      initial_source=as.character(input$c55_sim_source),score_provider=score_provider)
+  },ignoreInit=TRUE)
+  output$c55_sim_meta<-shiny::renderUI({
+    if(c55_run_all_count()==0L)return(NULL)
+    z<-tryCatch(c55_simulation(),error=function(e)e)
+    if(inherits(z,"error"))return(shiny::div(class="warning-note",conditionMessage(z)))
+    shiny::div(class="time-info",paste0("訊號截止 ",z$entry_signal,"；下一可成交日 ",z$entry_date,"；模擬至 ",z$end_date,"。調倉交易成本合計 NT$",formatC(round(z$total_cost),format="d",big.mark=","),"。"))
+  })
+  output$c55_sim_curve<-shiny::renderTable({
+    z<-c55_simulation();shiny::req(!is.null(z));x<-z$curve
+    data.frame(日期=x$date,`0010淨值`=formatC(round(x$portfolio_nav),format="d",big.mark=","),
+      `0050淨值`=formatC(round(x$benchmark_nav),format="d",big.mark=","),
+      `0010累積報酬`=sprintf("%+.2f%%",x$cumulative_return*100),
+      超額報酬=sprintf("%+.2f%%",x$excess_return*100),現金=formatC(round(x$cash),format="d",big.mark=","),
+      持股=x$holdings,權重=x$weights,累計成本=formatC(round(x$transaction_cost),format="d",big.mark=","),
+      check.names=FALSE,stringsAsFactors=FALSE)
+  },striped=TRUE,bordered=TRUE,hover=TRUE)
+  output$c55_sim_trades<-shiny::renderTable({z<-c55_simulation();shiny::req(!is.null(z));z$trades},striped=TRUE,bordered=TRUE,hover=TRUE)
+  output$c55_sim_summary<-shiny::renderTable({
+    z<-c55_simulation();shiny::req(!is.null(z));x<-z$curve
+    data.frame(項目=c("起始資金","0010期末淨值","0010累積報酬","0050期末淨值","0050累積報酬","超額報酬","0010最大回撤","交易成本"),
+      數值=c(formatC(z$capital,format="d",big.mark=","),formatC(tail(x$portfolio_nav,1),format="d",big.mark=","),
+        sprintf("%+.2f%%",tail(x$cumulative_return,1)*100),formatC(tail(x$benchmark_nav,1),format="d",big.mark=","),
+        sprintf("%+.2f%%",tail(x$benchmark_return,1)*100),sprintf("%+.2f%%",tail(x$excess_return,1)*100),
+        sprintf("%.2f%%",z$max_drawdown*100),formatC(round(z$total_cost),format="d",big.mark=",")),check.names=FALSE)
+  },striped=TRUE,bordered=TRUE,hover=TRUE)
+  output$c55_sim_plot<-shiny::renderPlot({
+    z<-c55_simulation();shiny::req(!is.null(z));x<-z$curve
+    long<-rbind(data.frame(date=x$date,value=x$portfolio_nav,label="0010"),
+      data.frame(date=x$date,value=x$benchmark_nav,label="0050"))
+    ggplot2::ggplot(long,ggplot2::aes(date,value,color=label))+ggplot2::geom_line(linewidth=.8)+
+      ggplot2::labs(x=NULL,y="模擬資產淨值（NT$）",color=NULL)+c40_theme_minimal()
+  })
 
 
   # v25：季度回測執行後，依已完成且實際回測使用的評分日期提供季別選單。
@@ -4154,7 +4432,7 @@ server <- function(input, output, session) {
   })
 
   output$v25_rank_status <- shiny::renderUI({
-    if (is.null(input$v5_run_bt) || input$v5_run_bt < 1L)
+    if (c55_run_all_count() < 1L)
       return(tags$p(class="v25-method-hint", "尚未執行季度回測。請先到『季度策略回測』按下執行，再選擇一季查看實際報酬排名。"))
     if (!shiny::isTruthy(input$v25_rank_quarter))
       return(tags$p(class="v25-method-hint", "回測完成後即可選擇歷史評分日。"))
@@ -4213,28 +4491,36 @@ server <- function(input, output, session) {
 
 
   # v22：全體樣本外誤差比較。沿用 v5_garch_oos()；按鈕觸發，結果在同一工作階段快取。
-  v22_all_oos <- shiny::eventReactive(input$v22_run_all_oos, {
+  v22_all_oos <- shiny::eventReactive(c55_run_all_count(), {
     d <- as.data.frame(data())
     d <- d[d$symbol %in% stock_info$symbol &
              is.finite(d$adjusted) & d$adjusted > 0 & !is.na(d$date), , drop = FALSE]
     d <- d[order(d$symbol, d$date), , drop = FALSE]
     by_stock <- split(d$adjusted, as.character(d$symbol))
+    by_stock_date <- split(as.Date(d$date), as.character(d$symbol))
     syms <- unique(as.character(stock_info$symbol))
     rows <- vector("list", length(syms))
+    horizon_rows <- list()
     shiny::withProgress(message = "全體 GARCH 樣本外驗證中…", value = 0, {
       for (k in seq_along(syms)) {
         symbol <- syms[k]
         shiny::setProgress(k / length(syms),
                            detail = paste0("第 ", k, " / ", length(syms), " 檔：", symbol))
         px <- by_stock[[symbol]]
+        stock_dates<-if(is.null(px))NULL else as.Date(by_stock_date[[symbol]])
         obj <- if (is.null(px) || length(px) < 601L) NULL else
-          tryCatch(v5_garch_oos(px), error = function(e) NULL)
+          tryCatch(v5_garch_oos(px,dates=stock_dates), error = function(e) NULL)
         q <- if (!is.null(obj) && !is.null(obj$table)) obj$table else NULL
         complete <- !is.null(q) && nrow(q) == 3L &&
           all(c("模型", "QLIKE", "RMSE", "MAE") %in% names(q)) &&
           all(is.finite(q$QLIKE)) && all(is.finite(q$RMSE)) &&
           all(is.finite(q$MAE)) && isTRUE(obj$fit$converged)
         if (complete) {
+          if(!is.null(obj$horizon_table)&&nrow(obj$horizon_table)) {
+            hh<-obj$horizon_table
+            hh$股票代號<-symbol;hh$股票<-get_stock_name_one(symbol)
+            horizon_rows[[length(horizon_rows)+1L]]<-hh
+          }
           model_order <- c("GARCH(1,1)", "EWMA(0.94)", "21 日滾動")
           idx <- match(model_order, q$模型)
           vals <- q$QLIKE[idx]
@@ -4283,7 +4569,11 @@ server <- function(input, output, session) {
     avg <- data.frame(模型 = mods, 平均QLIKE = unname(means),
                       平均MAE = unname(mean_mae), 平均RMSE = unname(mean_rmse),
                       領先股票數 = unname(wins), stringsAsFactors = FALSE)
-    list(stocks = all_stocks, valid = valid, avg = avg, total = length(syms))
+    hraw<-if(length(horizon_rows))do.call(rbind,horizon_rows) else data.frame()
+    havg<-if(nrow(hraw))stats::aggregate(cbind(RMSE,MAE,QLIKE,預測起點數)~預測期+模型,
+       data=hraw,FUN=mean) else data.frame()
+    list(stocks = all_stocks, valid = valid, avg = avg, total = length(syms),
+         horizon=hraw,horizon_avg=havg)
   }, ignoreInit = TRUE)
 
   output$v22_all_status <- shiny::renderUI({
@@ -4333,7 +4623,7 @@ server <- function(input, output, session) {
         breaks = function(x) pretty(x, n = 5),
         expand = ggplot2::expansion(mult = c(0, 0))) +
       ggplot2::labs(x = "QLIKE 最低的股票數（檔）", y = NULL) +
-      ggplot2::theme_minimal(base_size = 12) +
+      c40_theme_minimal(base_size = 12) +
       ggplot2::theme(panel.grid.major.y = ggplot2::element_blank(),
                      panel.grid.minor = ggplot2::element_blank(),
                      plot.margin = ggplot2::margin(8, 12, 8, 8))
@@ -4358,7 +4648,7 @@ server <- function(input, output, session) {
         breaks = function(x) pretty(x, n = 5),
         expand = ggplot2::expansion(mult = c(0, 0))) +
       ggplot2::labs(x = "各股票等權平均 MAE（百分點；越低越好）", y = NULL) +
-      ggplot2::theme_minimal(base_size = 12) +
+      c40_theme_minimal(base_size = 12) +
       ggplot2::theme(panel.grid.major.y = ggplot2::element_blank(),
                      panel.grid.minor = ggplot2::element_blank(),
                      plot.margin = ggplot2::margin(8, 12, 8, 8))
@@ -4376,6 +4666,19 @@ server <- function(input, output, session) {
                領先比例 = sprintf("%.1f%%", 100*t$領先股票數/nrow(z$valid)),
                check.names = FALSE)
   }, striped = TRUE, bordered = TRUE, hover = TRUE)
+
+  output$v22_all_horizon_table <- shiny::renderTable({
+    z<-v22_all_oos()
+    if(is.null(z)||is.null(z$horizon_avg)||!nrow(z$horizon_avg))
+      return(data.frame(提示="尚無有效完整的 63 日樣本外預測區塊。"))
+    h<-z$horizon_avg
+    data.frame(預測期=paste0(h$預測期," 日"),模型=h$模型,
+      有效預測起點=round(h$預測起點數),
+      股票等權平均MAE=sprintf("%.4f 百分點",h$MAE),
+      股票等權平均RMSE=sprintf("%.4f 百分點",h$RMSE),
+      股票等權平均QLIKE=sprintf("%.4f",h$QLIKE),
+      check.names=FALSE,stringsAsFactors=FALSE)
+  },striped=TRUE,bordered=TRUE,hover=TRUE)
 
   output$v22_all_conclusion <- shiny::renderUI({
     z <- v22_all_oos()
@@ -4429,7 +4732,7 @@ server <- function(input, output, session) {
       ggplot2::geom_line(linewidth = 0.65, alpha = 0.88) +
       ggplot2::labs(title = "樣本外每日波動幅度比較", x = "測試期間交易日序號",
                     y = "日波動／|報酬|（%）", colour = NULL) +
-      ggplot2::theme_minimal() +
+      c40_theme_minimal() +
       ggplot2::theme(legend.position = "bottom",
                      plot.title = ggplot2::element_text(hjust = 0.5, face = "bold"))
   })
@@ -4545,7 +4848,7 @@ server <- function(input, output, session) {
       ggplot2::scale_y_continuous(limits = c(0, 112), breaks = c(0, 25, 50, 75, 100),
                                   expand = ggplot2::expansion(mult = c(0, 0))) +
       ggplot2::labs(x = NULL, y = axis_name) +
-      ggplot2::theme_minimal(base_size = 12) +
+      c40_theme_minimal(base_size = 12) +
       ggplot2::theme(plot.title = ggplot2::element_blank(),
                      panel.grid.major.y = ggplot2::element_blank(),
                      panel.grid.minor = ggplot2::element_blank(),
@@ -4623,9 +4926,15 @@ server <- function(input, output, session) {
   })
   
   # ---- 分數表（若 GARCH 表已存在就一併納入）----
+  c55_live_garch_cache <- new.env(parent=emptyenv())
   v4_tbl <- shiny::reactive({
-    g <- tryCatch(get("g10_store")(), error = function(e) NULL)
-    v4_score_table(as.data.frame(data()), garch_tbl = g)
+    d <- as.data.frame(data())
+    d$date <- as.Date(d$date)
+    asof <- max(d$date[is.finite(d$adjusted)&d$adjusted>0],na.rm=TRUE)
+    shiny::req(is.finite(as.numeric(asof)))
+    g <- v5_garch_snapshot(d[d$date<=asof,,drop=FALSE],asof,
+      c55_live_garch_cache,cache_path="data/garch_live_cache.rds")
+    v4_score_table(d[d$date<=asof,,drop=FALSE],end_date=asof,garch_tbl=g)
   })
   
   v4_sel <- shiny::reactive({
@@ -4707,7 +5016,7 @@ server <- function(input, output, session) {
       ggplot2::coord_flip() +
       ggplot2::scale_y_continuous(limits = c(0, 100), expand = ggplot2::expansion(mult = c(0, 0.03))) +
       ggplot2::labs(title = "目前權重下選出的十檔", x = NULL, y = "合成分數（0～100）") +
-      ggplot2::theme_minimal(base_size = 12) +
+      c40_theme_minimal(base_size = 12) +
       ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, face = "bold"))
   })
 
@@ -4743,7 +5052,8 @@ server <- function(input, output, session) {
   }, striped = TRUE, bordered = TRUE, hover = TRUE)
 
   # 歷史驗證只在按鈕觸發時計算；當期權重滑桿不會觸發重算或修改正式持倉。
-  rank_lab_history <- shiny::eventReactive(input$rank_lab_run_history, {
+  rank_lab_garch_cache <- new.env(parent=emptyenv())
+  rank_lab_history <- shiny::eventReactive(c55_run_all_count(), {
     custom_w <- shiny::isolate(input$rank_lab_mom_weight)
     shiny::req(!is.null(custom_w))
     cases <- c("純動能 100／0" = 100, "純風險 0／100" = 0,
@@ -4775,7 +5085,11 @@ server <- function(input, output, session) {
         i <- quarters[k]
         shiny::setProgress(k / length(quarters),
           detail = paste0("第 ", k, "／", length(quarters), " 個評分季"))
-        score <- try(v4_score_table(d[d$date <= dates[i], , drop = FALSE]), silent = TRUE)
+        asof_data <- d[d$date <= dates[i], , drop = FALSE]
+        garch_at_date <- try(v5_garch_snapshot(asof_data,dates[i],rank_lab_garch_cache,
+          cache_path="data/garch_quarter_cache.rds"),silent=TRUE)
+        if(inherits(garch_at_date,"try-error"))garch_at_date<-NULL
+        score <- try(v4_score_table(asof_data,end_date=dates[i],garch_tbl=garch_at_date), silent = TRUE)
         if (inherits(score, "try-error") || is.null(score) || nrow(score) < 20) next
 
         buy_i <- i + 1L
@@ -4841,12 +5155,12 @@ server <- function(input, output, session) {
                  top = safe_mean(z$top), spread = safe_mean(z$spread),
                  ic = safe_mean(z$ic), stringsAsFactors = FALSE)
     }
-    list(summary = do.call(rbind, lapply(names(cases), summarise_one)),
-         from = min(raw$date), to = max(raw$date), custom = custom_w)
-  })
+     list(summary = do.call(rbind, lapply(names(cases), summarise_one)),
+          from = min(raw$date), to = max(raw$date), custom = custom_w)
+  },ignoreInit=TRUE)
 
   output$rank_lab_history_status <- shiny::renderText({
-    if (is.null(input$rank_lab_run_history) || input$rank_lab_run_history == 0)
+    if (c55_run_all_count() == 0L)
       return("尚未執行歷史比較；可先調整滑桿觀察當期排名。")
     h <- rank_lab_history()
     shiny::req(!is.null(h))
@@ -4855,7 +5169,7 @@ server <- function(input, output, session) {
            " 計算；調整滑桿後請重新按『執行歷史比較』。")
   })
   output$rank_lab_history_table <- shiny::renderTable({
-    if (is.null(input$rank_lab_run_history) || input$rank_lab_run_history == 0) return(NULL)
+    if (c55_run_all_count() == 0L) return(NULL)
     h <- rank_lab_history()
     shiny::req(!is.null(h))
     t <- h$summary
@@ -4897,47 +5211,230 @@ server <- function(input, output, session) {
   
   output$v7_home_date <- shiny::renderText(as.character(latest_date()))
   output$v7_home_date_second <- shiny::renderText(as.character(latest_date()))
-  output$v7_home_period <- shiny::renderText({
-    z <- v7_home_pair()
-    paste0(as.character(min(z$date)), " ～ ", as.character(max(z$date)))
-  })
-  output$v7_home_period_second <- shiny::renderText({
-    z <- v7_home_pair()
-    paste0(as.character(min(z$date)), " ～ ", as.character(max(z$date)))
-  })
 
-  # v7 首頁：全部比較數據只在同一批日期計算，不改變既有選股與回測模型。
-  v7_home_pair <- shiny::reactive({
-    a <- v4_hold()
-    b <- v4_bench()
-    shiny::req(!is.null(a), !is.null(b))
-    a <- data.frame(date = as.Date(a$date), p10 = as.numeric(a$value))
-    b <- data.frame(date = as.Date(b$date), etf = as.numeric(b$value))
-    z <- merge(a, b, by = "date")
-    z <- z[order(z$date), , drop = FALSE]
-    z <- z[is.finite(z$p10) & is.finite(z$etf) & z$p10 > 0 & z$etf > 0, , drop = FALSE]
-    shiny::req(nrow(z) >= 2)
-    # 同一天共同基準 = 1.00
-    z$p10 <- z$p10 / z$p10[1]
-    z$etf <- z$etf / z$etf[1]
-    z
-  })
-
-  v7_home_stats <- shiny::reactive({
-    z <- v7_home_pair()
-    metric <- function(v) {
-      r <- diff(log(v))
-      days <- length(r)
-      ret <- tail(v, 1) / v[1] - 1
-      dd <- min(v / cummax(v) - 1)
-      # 樣本不足時不提供容易誤導的年化數值
-      ann <- if (days >= 21) (tail(v, 1) / v[1])^(252 / days) - 1 else NA_real_
-      vol <- if (days >= 21 && stats::sd(r) > 0) stats::sd(r) * sqrt(252) else NA_real_
-      sharpe <- if (is.finite(vol) && vol > 0) mean(r) * 252 / vol else NA_real_
-      c(ret = ret, ann = ann, mdd = dd, vol = vol, sharpe = sharpe)
+# ============================================================
+# C48 | 總覽從單一回測每日淨值顯示；日期選單只改顯示。
+# 保留 C44 的原版位置、五個績效指標與 C47 全寬日圖。
+# ============================================================
+v48_history <- shiny::reactive({
+  raw <- v5_bt()
+  if (is.null(raw) || !is.null(raw$error) ||
+      !is.data.frame(raw$daily) || nrow(raw$daily)<3L) return(NULL)
+  z <- raw # 僅顯示層擴充；v5_bt() 的季度正式統計一律不加當季暫估。
+  live <- raw$ongoing
+  if (!is.null(live) && is.data.frame(live$日淨值) && nrow(live$日淨值)>1L) {
+    d <- live$日淨值
+    d$date <- as.Date(d$date)
+    hist <- z$daily
+    new_rows <- d[d$date>utils::tail(hist$date,1L),
+                  c("date","equity10","equity50"),drop=FALSE]
+    if (nrow(new_rows)) {
+      hist <- rbind(hist[,c("date","equity10","equity50"),drop=FALSE],new_rows)
+      hist$log_return10 <- c(log(hist$equity10[1]),diff(log(hist$equity10)))
+      hist$log_return50 <- c(0,diff(log(hist$equity50)))
+      z$daily <- hist
     }
-    list(p10 = metric(z$p10), etf = metric(z$etf))
-  })
+  }
+  z
+})
+# C54: separate official completed quarter count and provisional live tracking.
+output$c49_bt_status <- shiny::renderText({
+  z <- v5_bt()
+  if (is.null(z)) return("未完成｜請查看總覽原因")
+  if (is.null(z$quarters) || !nrow(z$quarters)) return("尚無完成季度")
+  live <- z$ongoing
+  if (!is.null(live) && is.data.frame(live$日淨值))
+    return(paste0("已完成 ", nrow(z$quarters), " 季｜當季追蹤至 ", live$截至日期))
+  paste0("已完成 ", nrow(z$quarters), " 季（最新當季尚無完整追蹤價格）")
+})
+output$c49_home_curve_view <- shiny::renderUI({
+  z <- v48_history()
+  if (is.null(z)) {
+    return(div(class = "c49-history-empty", role = "status",
+      tags$strong("歷史績效尚未產生"),
+      p("網站已嘗試建立歷史季度策略；資料或選股條件未通過檢查。"),
+      div(class="c49-history-reason", textOutput("c49_full_failure", inline = TRUE)),
+      p(class="c49-history-help", "請核對上方原因與資料來源；修正後可按頁首『重新執行季度回測』。不會拿現在十檔股票的回溯試算取代歷史策略。")
+    ))
+  }
+  div(class = "c44-chart-frame c44-curve-frame",
+      plotOutput("v7_home_curve", height = "420px"))
+})
+output$c49_full_failure <- shiny::renderText({
+  v48_error()
+})
+# C51: Build validated, user-facing quarter labels directly from the FINAL backtest.
+# Use holding quarter (entry date), not merely calendar quarter of the scoring date.
+c51_quarters <- shiny::reactive({
+  z <- v48_history()
+  if (is.null(z) || !is.data.frame(z$quarters) || !nrow(z$quarters)) return(NULL)
+  q <- z$quarters
+  q$成交日 <- as.Date(q$成交日)
+  q$出場日 <- as.Date(q$出場日)
+  q$評分日 <- as.Date(q$評分日)
+  if (anyNA(q$成交日) || anyNA(q$出場日) ||
+      any(q$出場日 <= q$成交日) || anyDuplicated(q$成交日)) {
+    stop("C51 季度回測日期異常，不能建立季度選單。")
+  }
+  q <- q[order(q$成交日), , drop=FALSE]
+  q$c51_key <- format(q$成交日, "%Y-%m-%d")
+  mm <- as.integer(format(q$成交日, "%m"))
+  q$c51_label <- paste0(format(q$成交日, "%Y"), " Q", (mm-1L)%/%3L+1L,
+    "｜",format(q$成交日, "%Y-%m-%d"), " ～ ",format(q$出場日, "%Y-%m-%d"),"｜已完成")
+  q$c54_status <- "completed"
+  live <- z$ongoing
+  if (!is.null(live) && is.data.frame(live$日淨值) &&
+      nrow(live$日淨值)>1L && is.finite(live$暫估0010) &&
+      as.Date(live$截至日期)>as.Date(live$成交日)) {
+    lr <- q[nrow(q),,drop=FALSE]
+    lr$評分日 <- as.Date(live$評分日)
+    lr$成交日 <- as.Date(live$成交日)
+    lr$出場日 <- as.Date(live$截至日期)
+    lr$淨報酬 <- as.numeric(live$暫估0010)
+    lr$基準0050 <- as.numeric(live$暫估0050)
+    lr$檔數 <- as.integer(live$檔數)
+    lr$c51_key <- paste0("live:",format(lr$成交日,"%Y-%m-%d"))
+    lm <- as.integer(format(lr$成交日,"%m"))
+    lr$c51_label <- paste0(format(lr$成交日,"%Y")," Q",(lm-1L)%/%3L+1L,
+      "｜",format(lr$成交日,"%Y-%m-%d")," ～ ",format(lr$出場日,"%Y-%m-%d"),
+      "｜進行中・暫估")
+    lr$c54_status <- "ongoing"
+    # 此列只供季度選單與圖表；正式統計仍取 z$quarters，故不會灌入勝率。
+    q <- rbind(q,lr)
+  }
+  q
+})
+
+shiny::observeEvent(c51_quarters(), {
+  q <- c51_quarters()
+  if (is.null(q) || !nrow(q)) return()
+  opts <- stats::setNames(q$c51_key, q$c51_label)
+  old_stats <- shiny::isolate(input$c53_stats_quarter)
+  old_curve <- shiny::isolate(input$c51_curve_scope)
+  old_daily <- shiny::isolate(input$c51_daily_quarter)
+  latest <- utils::tail(q$c51_key,1)
+  opts_extended <- c("全部已完成季度（長期累積）"="all",
+                     "最近 4 個完整季度"="recent4",
+                     "最近 8 個完整季度"="recent8", opts)
+  valid_scope <- c("all", "recent4", "recent8", q$c51_key)
+  # 選單互不影響：更新季別清單時，保留使用者的選擇；首次開站三者皆為最新完整季。
+  shiny::updateSelectInput(session, "c53_stats_quarter", choices=opts_extended,
+    selected=if(length(old_stats)==1L && !is.na(old_stats) && old_stats %in% valid_scope) old_stats else latest)
+  shiny::updateSelectInput(session, "c51_curve_scope", choices=opts_extended,
+    selected=if(length(old_curve)==1L && !is.na(old_curve) && old_curve %in% valid_scope) old_curve else latest)
+  shiny::updateSelectInput(session, "c51_daily_quarter", choices=opts,
+    selected=if(length(old_daily)==1L && !is.na(old_daily) && old_daily %in% q$c51_key) old_daily else latest)
+}, ignoreInit=FALSE)
+
+# C53: pure display selection; do NOT call the backtest/scoring functions here.
+c53_scope_quarters <- function(q, key) {
+  if(is.null(q) || !nrow(q)) return(NULL)
+  if(length(key)!=1L || is.na(key) || key=="waiting")key <- utils::tail(q$c51_key,1)
+  completed <- q[q$c54_status=="completed",,drop=FALSE]
+  if(key=="all") return(completed)
+  if(key=="recent4") return(utils::tail(completed,4L))
+  if(key=="recent8") return(utils::tail(completed,8L))
+  picked <- q[q$c51_key==key,,drop=FALSE]
+  if(!nrow(picked)) return(utils::tail(q,1L))
+  picked
+}
+c53_stats_quarters <- shiny::reactive({
+  c53_scope_quarters(c51_quarters(), input$c53_stats_quarter)
+})
+c51_curve_quarters <- shiny::reactive({
+  c53_scope_quarters(c51_quarters(), input$c51_curve_scope)
+})
+
+c51_daily_selected <- shiny::reactive({
+  q <- c51_quarters()
+  if(is.null(q)||!nrow(q))return(NULL)
+  key <- input$c51_daily_quarter
+  if(length(key)!=1L || is.na(key) || key=="waiting")return(utils::tail(q,1L))
+  picked <- q[q$c51_key==key,,drop=FALSE]
+  if(!nrow(picked))return(utils::tail(q,1L))
+  picked
+})
+
+c51_curve_window <- shiny::reactive({
+  q <- c51_curve_quarters()
+  if(is.null(q)||!nrow(q))return(NULL)
+  as.Date(c(q$成交日[1], utils::tail(q$出場日,1)))
+})
+c53_stats_window <- shiny::reactive({
+  q <- c53_stats_quarters()
+  if(is.null(q)||!nrow(q))return(NULL)
+  as.Date(c(q$成交日[1], utils::tail(q$出場日,1)))
+})
+
+v48_error <- shiny::reactive({
+  z <- v5_bt()
+  if (is.null(z)) {
+    msg <- v5_bt_error()
+    return(if (is.null(msg)) "可用歷史季度資料不足，尚未建立淨值。" else msg)
+  }
+  if (!is.null(z$error)) return(as.character(z$error))
+  if (is.null(z$daily)) return("完整季度數不足或缺少歷史價格；不會改用當期持股資料代替。")
+  NULL
+})
+# 一份歷史淨值，一份日期視窗：選不同起點不會觸發重新選股。
+v48_slice <- function(range) {
+  z <- v48_history()
+  if (is.null(z)) return(NULL)
+  d <- z$daily
+  if (is.null(range)||length(range)!=2L) return(NULL)
+  take <- d$date >= as.Date(range[1]) & d$date <= as.Date(range[2])
+  d <- d[take,,drop=FALSE]
+  if (nrow(d)<3L) return(NULL)
+  # 完整歷史區間含首日建倉成本；中途選日期只做視覺重新基準化。
+  include_start <- identical(as.Date(d$date[1]),as.Date(z$daily$date[1]))
+  base10 <- if (include_start) 1 else d$equity10[1]
+  base50 <- if (include_start) 1 else d$equity50[1]
+  data.frame(date=d$date,
+             p10=d$equity10/base10,
+             etf=d$equity50/base50,
+             fixed10=d$equity10,fixed50=d$equity50)
+}
+v9_curve_pair <- shiny::reactive({v48_slice(c51_curve_window())})
+v9_daily_pair <- shiny::reactive({
+  q <- c51_daily_selected()
+  if(is.null(q))return(NULL)
+  v48_slice(c(q$成交日[1],q$出場日[1]))
+})
+# The headline KPI cards follow ONLY the headline quarter selector.
+v7_home_pair <- shiny::reactive({v48_slice(c53_stats_window())})
+output$v7_home_period <- shiny::renderText({
+  z <- v7_home_pair()
+  if (is.null(z)) return(paste0("歷史績效暫不可用｜",v48_error()))
+  q <- c53_stats_quarters()
+  tag <- if(!is.null(q) && any(q$c54_status=="ongoing")) "｜進行中・暫估" else "｜已完成"
+  paste0(min(z$date)," ～ ",max(z$date),"（",nrow(z)," 個交易日）",tag)
+})
+output$v7_home_period_second <- shiny::renderText({
+  z <- v7_home_pair()
+  if (is.null(z)) return("尚無完整的歷史策略淨值")
+  paste0(min(z$date)," ～ ",max(z$date))
+})
+# 日淨值才計每日回撤／波動度；起點為所選期間的同一共同有效日。
+v48_metrics <- function(value) {
+  empty <- c(ret=NA_real_,ann=NA_real_,mdd=NA_real_,vol=NA_real_,sharpe=NA_real_)
+  if(length(value)<3L||any(!is.finite(value)|value<=0))return(empty)
+  v <- value # v48_slice 已經統一顯示基準；不可再次除掉首季建倉成本
+  lr <- diff(log(v))
+  if(abs(v[1]-1)>1e-10) lr <- c(log(v[1]),lr)
+  n <- length(lr)
+  ret <- tail(v,1)-1
+  path <- c(1,v)
+  mdd <- min(path/cummax(path)-1)
+  ann <- if(n>=20)exp(mean(lr)*252)-1 else NA_real_
+  vol <- if(n>=20)stats::sd(lr)*sqrt(252) else NA_real_
+  sharpe <- if(is.finite(vol)&&vol>0)mean(lr)*252/vol else NA_real_
+  c(ret=ret,ann=ann,mdd=mdd,vol=vol,sharpe=sharpe)
+}
+v7_home_stats <- shiny::reactive({
+  z<-v7_home_pair()
+  if(is.null(z))return(list(p10=v48_metrics(numeric()),etf=v48_metrics(numeric())))
+  list(p10=v48_metrics(z$p10),etf=v48_metrics(z$etf))
+})
 
   # v35 數字：僅報酬類以正向柔綠、負向柔紅；波動、回撤、Sharpe 等維持中性色。
   v8_color_value <- function(x, label, use_color = TRUE) {
@@ -4970,93 +5467,99 @@ server <- function(input, output, session) {
     })
   }
 
-  # v9：圖表日期獨立可選，不改 v7_home_pair / v7_home_stats 的本期統計口徑。
-  # 採當前十檔及當前權重的歷史回溯試算，不能宣稱是當時的歷史選股回測。
-  v9_available_prices <- shiny::reactive({
-    pm <- v4_pm()
-    ww <- v4_w()
-    symbols <- names(ww)
-    shiny::req(length(symbols) > 0, all(symbols %in% colnames(pm)), "0050" %in% colnames(pm))
-    # 保持同日共同資料，不以前一天價格填補缺漏。
-    m <- pm[, c(symbols, "0050"), drop=FALSE]
-    ok <- apply(m, 1, function(row) all(is.finite(row) & row > 0))
-    m <- m[ok, , drop=FALSE]
-    shiny::req(nrow(m) >= 3)
-    m
-  })
 
-  v9_slice_pair <- function(selected_range) {
-    shiny::req(!is.null(selected_range), length(selected_range)==2)
-    m <- v9_available_prices()
-    dates <- as.Date(rownames(m))
-    take <- which(dates >= as.Date(selected_range[1]) & dates <= as.Date(selected_range[2]))
-    shiny::validate(shiny::need(length(take) >= 3, "選定期間共同有效交易日不足，請放寬日期範圍。"))
-    m <- m[take, , drop=FALSE]
-    symbols <- setdiff(colnames(m), "0050")
-    ww <- v4_w()[symbols]
-    ww <- as.numeric(ww / sum(ww))
-    relative <- sweep(m[, symbols, drop=FALSE], 2, m[1,symbols], "/")
-    p10 <- as.numeric(relative %*% ww)
-    etf <- as.numeric(m[, "0050"] / m[1, "0050"])
-    data.frame(date=as.Date(rownames(m)), p10=p10, etf=etf)
+# C48: 兩張圖全部沿用歷史策略同一份日淨值；不存在第二套當期權重回溯。
+output$v9_curve_actual_range <- shiny::renderText({
+  z <- v9_curve_pair(); q <- c51_curve_quarters()
+  if(is.null(z)||is.null(q))return(paste0("歷史績效尚未就緒：",v48_error()))
+  if(nrow(q)==1L) {
+    suffix <- if(identical(q$c54_status[1],"ongoing"))
+      "｜當季尚未結算，暫估不計入正式勝率與報表" else
+      "｜已完成季度，不重新選股"
+    paste0("選定 ",q$c51_label[1],"｜",nrow(z)," 個共同交易日",suffix)
+  } else {
+    paste0("已完成 ",nrow(q)," 季｜",q$成交日[1]," ～ ",utils::tail(q$出場日,1),
+           "｜",nrow(z)," 個共同交易日")
   }
-
-  v9_curve_pair <- shiny::reactive({ v9_slice_pair(input$v9_curve_range) })
-  v9_daily_pair <- shiny::reactive({ v9_slice_pair(input$v9_daily_range) })
-  output$v9_curve_actual_range <- shiny::renderText({
-    z <- v9_curve_pair()
-    paste0("實際共同交易期間：",min(z$date)," 至 ",max(z$date),"｜",nrow(z)," 個交易日")
-  })
-  output$v9_daily_actual_range <- shiny::renderText({
-    z <- v9_daily_pair()
-    paste0("實際共同交易期間：",min(z$date)," 至 ",max(z$date),"｜",nrow(z)," 個交易日")
-  })
-  output$v7_home_curve <- shiny::renderPlot({
-    z <- v9_curve_pair()
-    d <- rbind(data.frame(date=z$date, pct=(z$p10-1)*100, label="0010"),
-               data.frame(date=z$date, pct=(z$etf-1)*100, label="0050"))
-    ggplot2::ggplot(d, ggplot2::aes(x=date, y=pct, colour=label)) +
-      ggplot2::geom_hline(yintercept=0, linetype="dashed", colour="gray75") +
-      ggplot2::geom_line(linewidth=1.2, na.rm=TRUE) +
-      ggplot2::scale_colour_manual(values=c("0010"="#365F87", "0050"="#CF9448")) +
-      ggplot2::scale_y_continuous(labels=function(x) sprintf("%+.1f%%",x)) +
-      ggplot2::labs(x=NULL, y="累積報酬率", colour=NULL) +
-      ggplot2::theme_minimal(base_size=13) +
-      ggplot2::theme(legend.position="bottom", panel.grid.minor=ggplot2::element_blank())
-  })
-
-  v8_daily <- shiny::reactive({
-    z <- v9_daily_pair()
-    daily <- data.frame(date=z$date[-1],
-                        p10=100*diff(log(z$p10)),
-                        etf=100*diff(log(z$etf)))
-    daily[is.finite(daily$p10) & is.finite(daily$etf), , drop=FALSE]
-  })
-  v8_daily_limits <- shiny::reactive({
-    z <- v8_daily()
-    vmax <- max(abs(c(z$p10,z$etf)), na.rm=TRUE)
-    if (!is.finite(vmax) || vmax <= 0) vmax <- 1
-    c(-vmax*1.12, vmax*1.12)
-  })
-  v8_daily_plot <- function(z, col, title) {
-    d <- data.frame(date=z$date, pct=z[[col]])
-    ggplot2::ggplot(d, ggplot2::aes(x=date,y=pct)) +
-      ggplot2::geom_hline(yintercept=0, colour="gray65") +
-      ggplot2::geom_col(ggplot2::aes(fill=pct>=0), width=.85, show.legend=FALSE) +
-      ggplot2::scale_fill_manual(values=c("TRUE"="#C04F58", "FALSE"="#278066")) +
-      ggplot2::scale_y_continuous(limits=v8_daily_limits(),labels=function(x) paste0(round(x,1),"%")) +
-      ggplot2::labs(x=NULL,y="日對數報酬率") +
-      ggplot2::theme_minimal(base_size=11) +
-      ggplot2::theme(panel.grid.minor=ggplot2::element_blank())
-  }
-  output$v8_p10_daily_log <- shiny::renderPlot({
-    z <- v8_daily(); shiny::req(nrow(z)>0)
-    v8_daily_plot(z,"p10", "0010")
-  })
-  output$v8_0050_daily_log <- shiny::renderPlot({
-    z <- v8_daily(); shiny::req(nrow(z)>0)
-    v8_daily_plot(z,"etf", "0050")
-  })
+})
+output$v9_daily_actual_range <- shiny::renderText({
+  q <- c51_daily_selected(); z <- v9_daily_pair()
+  if(is.null(z)||is.null(q))return(paste0("歷史日報酬尚未就緒：",v48_error()))
+  paste0("選定 ",q$c51_label[1],"｜評分日 ",q$評分日[1],
+    if(identical(q$c54_status[1],"ongoing"))
+      "｜當季暫估至最新有效收盤日；不含尚未發生的出場費用，不列入正式季度統計" else
+      "｜已完成季度；交接日報酬不重複計入")
+})
+output$v7_home_curve <- shiny::renderPlot({
+  z <- v9_curve_pair()
+  shiny::validate(shiny::need(!is.null(z)&&nrow(z)>2,
+    paste0("歷史季度回測尚未通過檢查：",v48_error())))
+  d<-rbind(data.frame(date=z$date,pct=(z$p10-1)*100,label="0010"),
+           data.frame(date=z$date,pct=(z$etf-1)*100,label="0050"))
+  ggplot2::ggplot(d,ggplot2::aes(x=date,y=pct,colour=label))+
+    ggplot2::geom_hline(yintercept=0,linetype="dashed",colour="gray65")+
+    ggplot2::geom_line(linewidth=1.2,linetype="solid")+
+    ggplot2::scale_colour_manual(values=if(identical(input$c41_theme_mode,"light"))
+      c("0010"="#226AA1","0050"="#B97825") else
+      c("0010"="#65B5F1","0050"="#F0AC58"))+
+    ggplot2::scale_y_continuous(labels=function(x)sprintf("%+.1f%%",x))+
+    ggplot2::labs(x=NULL,y="所選季度累積報酬",colour=NULL,
+                  caption="同一條逐季換股淨值：季度選擇只改顯示期間，不重算歷史持股與權重")+
+    c40_theme_minimal(base_size=13)+
+    ggplot2::theme(legend.position="bottom",panel.grid.minor=ggplot2::element_blank())
+})
+v8_daily <- shiny::reactive({
+  q <- c51_daily_selected(); z <- v48_history()
+  if(is.null(q)||is.null(z))return(NULL)
+  h <- z$daily
+  h$date <- as.Date(h$date)
+  entry <- as.Date(q$成交日[1]); exit <- as.Date(q$出場日[1])
+  # Quarter boundary is POST-rebalance equity. For all but the first quarter,
+  # log returns belong to (entry, exit], not [entry, exit] (avoid double count).
+  # The first quarter includes the opening-day buy cost in its very first log return.
+  first_quarter <- identical(entry,as.Date(h$date[1]))
+  chosen <- h$date > entry & h$date <= exit
+  if(first_quarter)chosen <- (h$date >= entry & h$date <= exit)
+  d <- h[chosen,,drop=FALSE]
+  if(!nrow(d))return(NULL)
+  if(any(!is.finite(d$log_return10)|!is.finite(d$log_return50)))
+    stop("C51 選定季度的日報酬存在缺值，請檢查回測資料。")
+  # Sum of quarter log returns must reproduce exactly the corresponding quarter return.
+  q10 <- expm1(sum(d$log_return10))
+  q50 <- expm1(sum(d$log_return50))
+  if(abs(q10-q$淨報酬[1])>1e-7 || abs(q50-q$基準0050[1])>1e-7)
+    stop(paste0("C54 ",q$c51_label[1]," 季度報酬與每日淨值不一致；請核對資料及成本。"))
+  data.frame(date=d$date,p10=100*d$log_return10,etf=100*d$log_return50)
+})
+v8_daily_limits <- shiny::reactive({
+  z <- v8_daily()
+  if(is.null(z)) return(c(-1,1))
+  vmax <- max(abs(c(z$p10,z$etf)),na.rm=TRUE)
+  if (!is.finite(vmax)||vmax<=0)vmax<-1
+  c(-vmax*1.12,vmax*1.12)
+})
+v8_daily_plot <- function(z,col,title) {
+  d <- data.frame(date=z$date,pct=z[[col]])
+  ggplot2::ggplot(d,ggplot2::aes(x=date,y=pct))+
+    ggplot2::geom_hline(yintercept=0,colour="gray65")+
+    ggplot2::geom_col(ggplot2::aes(fill=pct>=0),width=.85,show.legend=FALSE)+
+    ggplot2::scale_fill_manual(values=c("TRUE"="#C04F58","FALSE"="#278066"))+
+    ggplot2::scale_y_continuous(limits=v8_daily_limits(),
+                                labels=function(x)paste0(round(x,1),"%"))+
+    ggplot2::labs(x=NULL,y="日對數報酬率（%）")+
+    c40_theme_minimal(base_size=11)+
+    ggplot2::theme(panel.grid.minor=ggplot2::element_blank())
+}
+output$v8_p10_daily_log <- shiny::renderPlot({
+  z<-v8_daily();shiny::validate(shiny::need(!is.null(z)&&nrow(z)>0,
+       paste0("歷史日報酬未就緒：",v48_error())))
+  v8_daily_plot(z,"p10","0010")
+})
+output$v8_0050_daily_log <- shiny::renderPlot({
+  z<-v8_daily();shiny::validate(shiny::need(!is.null(z)&&nrow(z)>0,
+       paste0("歷史日報酬未就緒：",v48_error())))
+  v8_daily_plot(z,"etf","0050")
+})
 
   output$v8_market_log_return <- shiny::renderUI({
     d <- selected_market_date()
@@ -5079,12 +5582,13 @@ server <- function(input, output, session) {
     a <- v7_home_stats()
     extra <- (a$p10[["ret"]] - a$etf[["ret"]]) * 100
     risk <- (a$p10[["vol"]] - a$etf[["vol"]]) * 100
-    direction <- if (extra > 0) "高於" else if (extra < 0) "低於" else "與其相同"
+    direction <- if (!is.finite(extra)) "尚無法比較" else if (extra > 0) "高於" else if (extra < 0) "低於" else "與其相同"
     volatility <- if (!is.finite(risk)) "本期資料不足，暫不比較年化波動。" else
       sprintf("年化波動相差 %+.2f 個百分點。", risk)
-    paste0("在本期共同日期的回溯試算中，0010 累積報酬", direction,
+    if (!is.finite(extra)) return(paste0("歷史績效暫時無法比較：",v48_error()))
+    paste0("在目前選擇的績效基期下，0010 扣成本累積報酬", direction,
            " 0050（差額 ", sprintf("%+.2f", extra), " 個百分點）。", volatility,
-           "這不是逐季實際選股績效，不能據此認定策略具有超額報酬能力。")
+           "風險指標以同一段每日淨值估計；回測不代表未來績效。")
   })
 
   v4_hold_ret <- shiny::reactive({
@@ -5156,7 +5660,7 @@ server <- function(input, output, session) {
       ggplot2::geom_line(linewidth = 0.9) +
       ggplot2::scale_y_continuous(labels = function(z) paste0(round(z * 100), "%")) +
       ggplot2::labs(title = "本期回撤（自上次再平衡起）", x = NULL, y = "回撤", colour = NULL) +
-      ggplot2::theme_minimal() +
+      c40_theme_minimal() +
       ggplot2::theme(legend.position = "bottom",
                      plot.title = ggplot2::element_text(hjust = 0.5, face = "bold"))
   })
@@ -5862,15 +6366,12 @@ server <- function(input, output, session) {
   # ==========================================================
   
   selected_market_date <- reactive({
-    
-    req(
-      input$market_observation_date
-    )
-    
-    nearest_date(
-      trading_dates(),
-      input$market_observation_date
-    )
+    req(input$market_observation_date)
+    requested <- as.Date(input$market_observation_date)
+    available <- sort(unique(as.Date(data()$date[
+      data()$symbol == "0050" & is.finite(data()$adjusted) & data()$adjusted > 0])))
+    # Market snapshots are point-in-time: a holiday/weekend maps backward only.
+    c55_date_on_or_before(available,requested)
   })
   
   selected_monitor_date <- reactive({
@@ -6185,7 +6686,7 @@ server <- function(input, output, session) {
             y = "調整後價格"
           ) +
           
-          theme_minimal() +
+          c40_theme_minimal() +
           
           theme(
             plot.title =
@@ -6259,7 +6760,7 @@ server <- function(input, output, session) {
         color = NULL
       ) +
       
-      theme_minimal() +
+      c40_theme_minimal() +
       
       theme(
         plot.title =
@@ -6363,7 +6864,7 @@ server <- function(input, output, session) {
             }
           ) +
           
-          theme_minimal() +
+          c40_theme_minimal() +
           
           theme(
             plot.title =
@@ -6446,7 +6947,7 @@ server <- function(input, output, session) {
         }
       ) +
       
-      theme_minimal() +
+      c40_theme_minimal() +
       
       theme(
         plot.title =
@@ -6540,7 +7041,7 @@ server <- function(input, output, session) {
         linetype = "dashed"
       ) +
       labs(
-        title = "50 檔成分股近 30 個交易日累積對數報酬",
+        title = "50 檔成分股近 30 個交易日\n累積對數報酬",
         x = "累積對數報酬",
         y = NULL
       ) +
@@ -6552,12 +7053,15 @@ server <- function(input, output, session) {
           )
         }
       ) +
-      theme_minimal() +
+      c40_theme_minimal() +
       theme(
         plot.title = element_text(
           hjust = 0.5,
-          face = "bold"
-        )
+          face = "bold",
+          size = 12
+        ),
+        axis.text.y = element_text(size = 9),
+        plot.margin = ggplot2::margin(12, 16, 12, 12)
       )
     
   })
@@ -7166,7 +7670,7 @@ server <- function(input, output, session) {
         color = NULL
       ) +
       
-      theme_minimal() +
+      c40_theme_minimal() +
       
       theme(
         plot.title =
@@ -7222,7 +7726,7 @@ server <- function(input, output, session) {
       ) +
       scale_y_continuous(labels=function(z) paste0(round(z*100,1), "%")) +
       labs(title="期間累積報酬", x="日期", y="累積報酬率", color=NULL) +
-      theme_minimal() +
+      c40_theme_minimal() +
       theme(plot.title=element_text(hjust=0.5, face="bold"), legend.position="bottom")
   })
   
@@ -7444,7 +7948,7 @@ server <- function(input, output, session) {
                       
                     ) +
                     
-                    theme_minimal() +
+                    c40_theme_minimal() +
                     
                     theme(
                       
@@ -7601,7 +8105,7 @@ server <- function(input, output, session) {
                     }
                   ) +
                   
-                  theme_minimal() +
+                  c40_theme_minimal() +
                   
                   theme(
                     plot.title =
@@ -7759,7 +8263,7 @@ server <- function(input, output, session) {
                       }
                     ) +
                     
-                    theme_minimal() +
+                    c40_theme_minimal() +
                     
                     theme(
                       plot.title =
@@ -8154,7 +8658,7 @@ server <- function(input, output, session) {
                       }
                     ) +
                     
-                    theme_minimal() +
+                    c40_theme_minimal() +
                     
                     theme(
                       plot.title =
@@ -8298,7 +8802,7 @@ server <- function(input, output, session) {
         }
       ) +
       
-      theme_minimal() +
+      c40_theme_minimal() +
       
       theme(
         plot.title =
@@ -8386,7 +8890,7 @@ server <- function(input, output, session) {
       scale_color_manual(values = stock_colors, labels = function(z) get_stock_label(z)) +
       scale_y_continuous(limits = c(-1, 1)) +
       labs(title = "與 0050 的 60 日滾動相關性", x = "日期", y = "相關係數", color = NULL) +
-      theme_minimal() +
+      c40_theme_minimal() +
       theme(plot.title = element_text(hjust = 0.5, face = "bold"), legend.position = "bottom")
   })
   
@@ -8424,30 +8928,62 @@ server <- function(input, output, session) {
     fmt_pct(x$max_drawdown, 2, TRUE)
   })
   
-  output$market_0050_trend <- renderText({
-    x <- data() %>% filter(symbol == "0050", is.finite(adjusted)) %>% arrange(date)
-    req(nrow(x) >= 60)
-    p <- tail(x$adjusted, 1)
-    ma20 <- mean(tail(x$adjusted, 20), na.rm=TRUE)
-    ma60 <- mean(tail(x$adjusted, 60), na.rm=TRUE)
-    if (p > ma20 && ma20 > ma60) "偏強" else if (p < ma20 && ma20 < ma60) "偏弱" else "整理"
+  market_snapshot <- reactive({
+    d <- selected_market_date()
+    req(!is.na(d))
+    x <- as.data.frame(data())
+    x$date <- as.Date(x$date)
+    price <- x[x$symbol == "0050" & x$date <= d & is.finite(x$adjusted) & x$adjusted > 0,,drop=FALSE]
+    price <- price[order(price$date),,drop=FALSE]
+    ret <- x[x$symbol == "0050" & x$date <= d & is.finite(x$log_return),,drop=FALSE]
+    ret <- ret[order(ret$date),,drop=FALSE]
+    actual_date <- if(nrow(price)) utils::tail(price$date,1L) else as.Date(NA)
+    if(nrow(price)) {
+      p <- utils::tail(price$adjusted,1L)
+      ma20 <- if(nrow(price)>=20L) mean(utils::tail(price$adjusted,20L)) else NA_real_
+      ma60 <- if(nrow(price)>=60L) mean(utils::tail(price$adjusted,60L)) else NA_real_
+      trend <- if(!is.finite(ma60)) "資料不足（需 60 個收盤日）" else
+        if(p>ma20 && ma20>ma60) "偏強" else if(p<ma20 && ma20<ma60) "偏弱" else "整理"
+      rv <- if(nrow(price)>=15L) rsi_value(price$adjusted,14) else NA_real_
+      rsi <- if(!is.finite(rv)) "資料不足（需 14 個價格變動）" else
+        paste0(sprintf("%.1f",rv),"｜",if(rv>=70)"動能偏熱" else if(rv<=30)"動能偏弱" else "中性")
+      y <- price[format(price$date,"%Y")==format(actual_date,"%Y"),,drop=FALSE]
+      ytd <- if(nrow(y)>=2L) utils::tail(y$adjusted,1L)/y$adjusted[1L]-1 else NA_real_
+    } else {p<-ma20<-ma60<-rv<-ytd<-NA_real_;trend<-rsi<-"資料不足"}
+    recent <- if(nrow(ret)>=21L) stats::sd(utils::tail(ret$log_return,21L)) else NA_real_
+    annual <- if(nrow(ret)>=252L) stats::sd(utils::tail(ret$log_return,252L)) else NA_real_
+    ratio <- if(is.finite(recent)&&is.finite(annual)&&annual>0) recent/annual else NA_real_
+    vol <- if(!is.finite(ratio)) "資料不足（需 21／252 個報酬日）" else
+      if(ratio>=1.20) "波動偏高" else if(ratio<=0.80) "波動偏低" else "接近一年水準"
+    today <- x[x$symbol %in% stock_info$symbol & x$date==actual_date & is.finite(x$daily_return),,drop=FALSE]
+    list(date=actual_date,requested=as.Date(input$market_observation_date),price=p,
+      trend=trend,rsi=rsi,vol=vol,ratio=ratio,recent_vol=recent,annual_vol=annual,
+      last_return=if(nrow(ret)&&utils::tail(ret$date,1L)==actual_date) utils::tail(ret$log_return,1L) else NA_real_,
+      ytd=ytd,up=sum(today$daily_return>0),down=sum(today$daily_return<0),
+      flat=sum(today$daily_return==0),breadth_n=nrow(today),n_price=nrow(price),n_return=nrow(ret))
   })
-  
-  output$market_0050_rsi <- renderText({
-    x <- data() %>% filter(symbol == "0050", is.finite(adjusted)) %>% arrange(date)
-    value <- rsi_value(x$adjusted, 14)
-    if (!is.finite(value)) return("NA")
-    state <- if (value >= 70) "動能偏熱" else if (value <= 30) "動能偏弱" else "中性"
-    paste0(sprintf("%.1f", value), "｜", state)
+  output$market_observation_status <- renderText({
+    z<-market_snapshot();paste0("選擇日期 ",z$requested,"｜統一資料截止日 ",z$date,
+      "｜0050 有效價格樣本 ",z$n_price," 日、報酬樣本 ",z$n_return," 日")
   })
-  
-  output$market_0050_vol_state <- renderText({
-    x <- data() %>% filter(symbol == "0050", is.finite(log_return)) %>% arrange(date)
-    req(nrow(x) >= 63)
-    recent <- sd(tail(x$log_return, 21), na.rm=TRUE)
-    base <- sd(tail(x$log_return, min(252, nrow(x))), na.rm=TRUE)
-    ratio <- recent / base
-    if (!is.finite(ratio)) "NA" else if (ratio >= 1.20) "波動偏高" else if (ratio <= 0.80) "波動偏低" else "接近一年水準"
+  output$market_0050_trend <- renderText({market_snapshot()$trend})
+  output$market_0050_rsi <- renderText({market_snapshot()$rsi})
+  output$market_0050_vol_state <- renderText({market_snapshot()$vol})
+  output$market_0050_price <- renderText({
+    p<-market_snapshot()$price;if(!is.finite(p))"資料不足" else fmt_price(p)
+  })
+  output$v8_market_log_return <- renderUI({
+    v<-market_snapshot()$last_return
+    if(!is.finite(v)) return(shiny::HTML("資料不足（觀察日無有效報酬）"))
+    v8_color_value(v,sprintf("%+.2f%%",100*v))
+  })
+  output$v8_market_ytd <- renderUI({
+    v<-market_snapshot()$ytd
+    if(!is.finite(v)) return(shiny::HTML("資料不足（需年內至少兩個價格日）"))
+    v8_color_value(v,sprintf("%+.2f%%",100*v))
+  })
+  output$market_breadth <- renderText({
+    z<-market_snapshot();paste0(z$up," 漲／",z$down," 跌／",z$flat," 平（同日有效 ",z$breadth_n," 檔）")
   })
   
   output$ranking_period_info <- renderText({
@@ -8511,7 +9047,7 @@ server <- function(input, output, session) {
         y = NULL
       ) +
       xlim(0, 100) +
-      theme_minimal() +
+      c40_theme_minimal() +
       theme(plot.title = element_text(hjust = 0.5, face = "bold"))
   })
   
@@ -8552,7 +9088,7 @@ server <- function(input, output, session) {
         y = NULL
       ) +
       xlim(0, 100) +
-      theme_minimal() +
+      c40_theme_minimal() +
       theme(plot.title = element_text(hjust = 0.5, face = "bold"))
   })
   
@@ -8754,7 +9290,7 @@ server <- function(input, output, session) {
         y = "第二主成分",
         color = "分群"
       ) +
-      theme_minimal() +
+      c40_theme_minimal() +
       theme(
         plot.title = element_text(
           hjust = 0.5,
@@ -9150,7 +9686,7 @@ server <- function(input, output, session) {
         x = "成長分數差（成分股－0050）",
         y = "密度"
       ) +
-      theme_minimal() +
+      c40_theme_minimal() +
       theme(
         plot.title = element_text(
           hjust = 0.5,
@@ -9703,10 +10239,10 @@ server <- function(input, output, session) {
       ) +
       scale_color_manual(
         values = c(
-          "Top5" = "#365F87",
+          "Top5" = "#65B5F1",
           "Top10" = "#7D92BD",
           "Bottom5" = "#8B7395",
-          "0050" = "#CF9448"
+          "0050" = "#F0AC58"
         )
       ) +
       scale_y_continuous(
@@ -9727,7 +10263,7 @@ server <- function(input, output, session) {
         y = "後續報酬",
         color = "比較組別"
       ) +
-      theme_minimal() +
+      c40_theme_minimal() +
       theme(
         plot.title = element_text(
           hjust = 0.5,
@@ -10138,7 +10674,7 @@ server <- function(input, output, session) {
           x = date,
           y = cumulative
         ),
-        color = "#CF9448",
+        color = "#F0AC58",
         linewidth = 1
       ) +
       
@@ -10164,7 +10700,7 @@ server <- function(input, output, session) {
         }
       ) +
       
-      theme_minimal() +
+      c40_theme_minimal() +
       
       theme(
         plot.title =
@@ -10276,7 +10812,7 @@ server <- function(input, output, session) {
         }
       ) +
       
-      theme_minimal() +
+      c40_theme_minimal() +
       
       theme(
         plot.title =
@@ -10386,7 +10922,7 @@ server <- function(input, output, session) {
         }
       ) +
       
-      theme_minimal() +
+      c40_theme_minimal() +
       
       theme(
         plot.title =
@@ -10527,7 +11063,7 @@ server <- function(input, output, session) {
                       }
                     ) +
                     
-                    theme_minimal() +
+                    c40_theme_minimal() +
                     
                     theme(
                       plot.title =
@@ -10683,7 +11219,7 @@ server <- function(input, output, session) {
         }
       ) +
       
-      theme_minimal() +
+      c40_theme_minimal() +
       
       theme(
         plot.title =
@@ -10850,7 +11386,7 @@ server <- function(input, output, session) {
         y = NULL,
         fill = "相關係數"
       ) +
-      theme_minimal() +
+      c40_theme_minimal() +
       theme(
         plot.title = element_text(
           hjust = 0.5,
@@ -11824,7 +12360,7 @@ server <- function(input, output, session) {
           )
         }
       ) +
-      theme_minimal() +
+      c40_theme_minimal() +
       theme(
         plot.title = element_text(
           hjust = 0.5,
@@ -12182,8 +12718,8 @@ server <- function(input, output, session) {
       
       scale_color_manual(
         values = c(
-          "投資組合" = "#365F87",
-          "0050" = "#CF9448"
+          "投資組合" = if (identical(input$c41_theme_mode, "light")) "#226AA1" else "#65B5F1",
+          "0050" = if (identical(input$c41_theme_mode, "light")) "#B97825" else "#F0AC58"
         )
       ) +
       
@@ -12203,7 +12739,7 @@ server <- function(input, output, session) {
         }
       ) +
       
-      theme_minimal() +
+      c40_theme_minimal() +
       
       theme(
         plot.title = element_text(
@@ -12450,7 +12986,7 @@ server <- function(input, output, session) {
       ggplot2::scale_y_continuous(labels = function(z) paste0(round(z * 100), "%")) +
       ggplot2::labs(title = "GARCH 條件波動（藍）vs 21 日實現波動（灰）",
                     x = "最近 250 個交易日", y = "年化波動") +
-      ggplot2::theme_minimal() +
+      c40_theme_minimal() +
       ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, face = "bold"))
   })
   
@@ -12464,7 +13000,7 @@ server <- function(input, output, session) {
       ggplot2::scale_y_continuous(labels = function(z) paste0(round(z * 100), "%")) +
       ggplot2::labs(title = "未來 63 日年化波動預測（紅虛線 = 近一年實現波動）",
                     x = "預測期（交易日）", y = "年化波動") +
-      ggplot2::theme_minimal() +
+      c40_theme_minimal() +
       ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, face = "bold"))
   })
   
@@ -12653,7 +13189,7 @@ server <- function(input, output, session) {
              if (is.null(g)) "本次未取得有效估計結果。" else ""))
   })
 
-  shiny::observeEvent(input$g10_run_all, {
+  shiny::observeEvent(c55_run_all_count(), {
     chosen_window <- suppressWarnings(as.integer(input$g21_all_window))
     if (length(chosen_window) != 1L || !(chosen_window %in% c(500L, 1000L, 1500L))) {
       chosen_window <- 1000L
@@ -12748,18 +13284,18 @@ server <- function(input, output, session) {
       ggplot2::geom_text(ggplot2::aes(label = sprintf("%.1f%%", 100 * value)),
                          hjust = -0.12, size = 3.1, colour = "#3e607b") +
       ggplot2::labs(x = NULL, y = "預測年化波動率") +
-      ggplot2::theme_minimal(base_size = 12) +
+      c40_theme_minimal(base_size = 12) +
       ggplot2::theme(axis.text.y = ggplot2::element_text(size = 9),
                      panel.grid.major.y = ggplot2::element_blank())
   })
 
-  # v18：季度回測「評分年度」整理；讀取 v5_server.R 的 v5_bt()。
+  # C55：年度報表按實際成交／持有年度分組；讀取 v5_server.R 的 v5_bt()。
   # 日期篩選絕不觸發 v5_backtest_v4 的再次估計。
   g18_bt_yearly <- shiny::reactive({
     r <- v5_bt()
     shiny::req(!is.null(r), is.data.frame(r$quarters), nrow(r$quarters) > 0)
     q <- r$quarters
-    y <- format(as.Date(q$評分日), "%Y")
+    y <- format(as.Date(q$成交日), "%Y")
     groups <- split(q, y)
     rows <- lapply(names(groups), function(year) {
       z <- groups[[year]]
@@ -12798,7 +13334,7 @@ server <- function(input, output, session) {
     shiny::req(!is.null(r), is.data.frame(r$quarters), nrow(r$quarters) > 0)
     q <- r$quarters
     y <- input$g18_bt_year
-    if (!is.null(y) && y != "all") q <- q[format(as.Date(q$評分日), "%Y") == y, , drop = FALSE]
+    if (!is.null(y) && y != "all") q <- q[format(as.Date(q$成交日), "%Y") == y, , drop = FALSE]
     q
   })
 
@@ -12840,7 +13376,7 @@ server <- function(input, output, session) {
 
   output$g18_bt_summary <- shiny::renderUI({
     # eventReactive 尚未執行時會 req()，先檢查按鈕次數才能顯示提示。
-    if (is.null(input$v5_run_bt) || input$v5_run_bt < 1) {
+    if (c55_run_all_count() < 1L) {
       return(tags$div(class = "g18-placeholder", "按下「執行完整季度回測」後，這裡會顯示所選年份的績效摘要。"))
     }
     r <- v5_bt()
@@ -12855,7 +13391,7 @@ server <- function(input, output, session) {
     w <- sum(ra[valid] > rb[valid])
     n <- sum(valid)
     y <- input$g18_bt_year
-    label <- if (is.null(y) || identical(y, "all")) "全部評分年度" else paste0(y, " 年評分季度")
+    label <- if (is.null(y) || identical(y, "all")) "全部實際持有年度" else paste0(y, " 年持有季度")
     tags$div(
       tags$p(class = "g18-hint", paste0("目前查看：", label, "（", nrow(q), " 季）")),
       tags$div(class = "g18-stat-grid g19-bt-stat-grid",
@@ -12880,17 +13416,17 @@ server <- function(input, output, session) {
     ggplot2::ggplot(df, ggplot2::aes(x = year, y = value, fill = series)) +
       ggplot2::geom_hline(yintercept = 0, colour = "#a6b2bc", linewidth = 0.4) +
       ggplot2::geom_col(position = ggplot2::position_dodge(width = .74), width = .64) +
-      ggplot2::scale_fill_manual(values = c("0010（扣成本）" = "#365F87", "0050" = "#CF9448")) +
+      ggplot2::scale_fill_manual(values = c("0010（扣成本）" = "#65B5F1", "0050" = "#F0AC58")) +
       ggplot2::scale_y_continuous(labels = function(x) sprintf("%+.0f%%", 100*x)) +
-      ggplot2::labs(x = "評分年度", y = "該年度評分季度報酬", fill = NULL) +
-      ggplot2::theme_minimal(base_size = 12) +
+      ggplot2::labs(x = "實際持有年度", y = "該年度成交季度報酬", fill = NULL) +
+      c40_theme_minimal(base_size = 12) +
       ggplot2::theme(legend.position = "bottom", panel.grid.major.x = ggplot2::element_blank())
   })
 
   output$g18_bt_year_table <- shiny::renderUI({
     y <- g18_bt_yearly()
     df <- data.frame(
-      評分年度 = y$year,
+      實際持有年度 = y$year,
       回測季數 = y$n,
       `0010淨報酬` = vapply(y$ret0010, g18_pct, character(1)),
       `0050同期報酬` = vapply(y$ret0050, g18_pct, character(1)),
@@ -12907,7 +13443,7 @@ server <- function(input, output, session) {
 
   output$g18_bt_quarter_title <- shiny::renderText({
     y <- input$g18_bt_year
-    if (is.null(y) || identical(y, "all")) "最近八季績效" else paste0(y, " 年評分季度績效")
+    if (is.null(y) || identical(y, "all")) "最近八季績效" else paste0(y, " 年實際持有季度績效")
   })
 
   output$g18_bt_quarter_table <- shiny::renderUI({
@@ -12921,7 +13457,7 @@ server <- function(input, output, session) {
       `0010淨報酬` = vapply(q$淨報酬, g18_pct, character(1)),
       `0050同期報酬` = vapply(q$基準0050, g18_pct, character(1)),
       超額 = vapply(q$淨報酬 - q$基準0050, g18_pct, character(1)),
-      跨年 = ifelse(format(as.Date(q$評分日), "%Y") != format(as.Date(q$出場日), "%Y"), "是", "否"),
+      跨年 = ifelse(format(as.Date(q$成交日), "%Y") != format(as.Date(q$出場日), "%Y"), "是", "否"),
       check.names = FALSE, stringsAsFactors = FALSE)
     tones <- list()
     tones[["0010淨報酬"]] <- as.numeric(q$淨報酬)
@@ -13178,7 +13714,7 @@ server <- function(input, output, session) {
   # 4. 季度再平衡回測
   # ----------------------------------------------------------
   
-  g10_bt <- shiny::eventReactive(input$g10_run_bt, {
+  g10_bt <- shiny::eventReactive(c55_run_all_count(), {
     d <- as.data.frame(data())
     d <- d[d$symbol %in% c("0050", stock_info$symbol) & is.finite(d$log_return), , drop = FALSE]
     d <- d[order(d$date), , drop = FALSE]
@@ -13214,7 +13750,7 @@ server <- function(input, output, session) {
         }
       )
     })
-  })
+  },ignoreInit=TRUE)
   
   output$g10_bt_stats <- shiny::renderTable({
     r <- g10_bt()
@@ -13243,9 +13779,9 @@ server <- function(input, output, session) {
       data.frame(date = q$date, value = q$equity_0050, series = "0050")
     )
     ggplot2::ggplot(df, ggplot2::aes(x = date, y = value, colour = series)) +
-      ggplot2::geom_line(linewidth = 1) +
+      ggplot2::geom_line(linewidth = 1, linetype = "solid") +
       ggplot2::labs(title = "季度再平衡淨值曲線", x = NULL, y = "淨值（起始 = 1）", colour = NULL) +
-      ggplot2::theme_minimal() +
+      c40_theme_minimal() +
       ggplot2::theme(legend.position = "bottom",
                      plot.title = ggplot2::element_text(hjust = 0.5, face = "bold"))
   })
@@ -13274,8 +13810,9 @@ server <- function(input, output, session) {
   })
 
   g10_v10_display <- shiny::reactive({
-    s <- v4_sel()
-    w <- v4_w()
+    snap <- c55_weight_snapshot()
+    s <- snap$sel
+    w <- snap$w
     shiny::req(nrow(s) > 0, length(w) > 0)
     x <- data.frame(
       symbol = as.character(s$symbol),
@@ -13362,7 +13899,7 @@ server <- function(input, output, session) {
         labels = function(v) paste0(round(v * 100), "%"),
         expand = ggplot2::expansion(mult = c(0, 0.22))) +
       ggplot2::labs(x = NULL, y = "資金權重") +
-      ggplot2::theme_minimal(base_size = 12) +
+      c40_theme_minimal(base_size = 12) +
       ggplot2::theme(
         panel.grid.major.y = ggplot2::element_blank(),
         panel.grid.minor = ggplot2::element_blank(),
@@ -13547,14 +14084,253 @@ server <- function(input, output, session) {
   output$g10_turnover_est <- shiny::renderText({
     paste0(round(g10_cmp_v4()$turnover * 100, 1), "%")
   })
+
+  c55_weight_snapshot <- shiny::reactive({
+    mode <- input$g10_weight_view
+    if(is.null(mode)) mode <- "latest_recommendation"
+    live_sel <- v4_sel()
+    live_w <- v4_w()
+    d <- as.data.frame(data());d$date<-as.Date(d$date)
+    asof <- max(d$date[d$symbol=="0050" & is.finite(d$adjusted)&d$adjusted>0],na.rm=TRUE)
+    official <- NULL
+    bt <- tryCatch(v5_bt(),error=function(e)NULL)
+    if(!is.null(bt) && !is.null(bt$ongoing) && length(bt$ongoing$初始權重)) {
+      official <- list(date=as.Date(bt$ongoing$成交日),
+        score=bt$ongoing$評分表,weights=bt$ongoing$初始權重,
+        label="正式季度回測的當季建倉")
+    }
+    if(identical(mode,"latest_recommendation")) {
+      sel <- live_sel; w <- live_w; view_date <- asof
+      label <- "當日最新建議權重（依當日收盤資料重算，不代表已建倉）"
+      is_suggestion <- TRUE
+    } else if(is.null(official)) {
+      sel<-live_sel;w<-stats::setNames(rep(NA_real_,length(live_w)),names(live_w));view_date<-asof
+      label<-if(identical(mode,"actual_holdings"))"當日實際持倉（正式季度持倉尚未就緒）" else "季初目標權重（正式季度持倉尚未就緒）"
+      is_suggestion<-FALSE
+    } else {
+      sel <- official$score[match(names(official$weights),official$score$symbol),,drop=FALSE]
+      w <- official$weights; view_date <- official$date
+      label <- official$label; is_suggestion <- FALSE
+    }
+    price_at <- function(sym,day) {
+      z<-d[d$symbol==sym & d$date<=as.Date(day) & is.finite(d$adjusted)&d$adjusted>0,,drop=FALSE]
+      if(!nrow(z)) return(NA_real_)
+      z<-z[order(z$date),,drop=FALSE];utils::tail(z$adjusted,1L)
+    }
+    target <- actual <- w
+    current_date <- asof
+    if(!is.null(official)) {
+      target <- official$weights
+      entry_px <- vapply(names(target),price_at,numeric(1),day=official$date)
+      current_px <- vapply(names(target),price_at,numeric(1),day=asof)
+      value <- target*current_px/entry_px
+      actual <- if(all(is.finite(value))&&sum(value)>0) value/sum(value) else rep(NA_real_,length(target))
+      names(actual)<-names(target)
+    }
+    chosen_w <- if(is_suggestion) live_w else if(identical(mode,"actual_holdings")) actual else target
+    chosen_syms <- names(chosen_w)
+    if(is_suggestion) chosen_sel <- live_sel else chosen_sel <- sel
+    chosen_sel <- chosen_sel[match(chosen_syms,chosen_sel$symbol),,drop=FALSE]
+     list(mode=mode,sel=chosen_sel,w=chosen_w,date=view_date,asof=asof,
+      label=label,official=official,target=target,actual=actual,
+      current_date=current_date,suggestion=live_w,suggestion_symbols=names(live_w))
+  })
+
+  output$g10_weight_view_meta <- shiny::renderUI({
+    z<-c55_weight_snapshot()
+    if(is.null(z$official)) return(tags$div(class="time-info",
+      paste0(z$label,"｜資料截止日 ",z$asof,"。現金部位另列；正式季度持倉尚未就緒時不以建議權重冒充實際持倉。")))
+    old<-names(z$target);new<-names(z$suggestion)
+    tags$div(class="time-info",
+      paste0(z$label,"｜季初建倉 ",z$official$date,"｜統一最新價格截止 ",z$asof,
+       "｜季初目標／當日實際權重差為股價自然漂移；未執行再平衡。",
+       "｜最新建議相對正式持倉：保留 ",length(intersect(old,new)),
+       " 檔、新增 ",length(setdiff(new,old))," 檔、剔除 ",length(setdiff(old,new))," 檔。"))
+  })
+
+  g10_rebalance_compare <- shiny::reactive({
+    r<-tryCatch(v5_bt(),error=function(e)NULL)
+    if(is.null(r)||is.null(r$ongoing)||is.null(r$quarters)||!nrow(r$quarters))
+      return(list(ok=FALSE,message="當季正式持倉尚未完成建立；比較只會從有效的正式成交日起開始。"))
+    latest<-r$ongoing
+    official_w<-latest$初始權重
+    score<-latest$評分表
+    if(!length(official_w)||is.null(score))
+      return(list(ok=FALSE,message="缺少當季正式持倉權重或歷史評分資料。"))
+    prev<-r$quarters[nrow(r$quarters),,drop=FALSE]
+    parse_w<-function(x){
+      z<-strsplit(as.character(x),";",fixed=TRUE)[[1L]]
+      sp<-strsplit(z,"=",fixed=TRUE)
+      out<-vapply(sp,function(v)if(length(v)==2L)suppressWarnings(as.numeric(v[2])) else NA_real_,numeric(1))
+      names(out)<-vapply(sp,function(v)if(length(v)==2L)v[1] else "",character(1))
+      out[is.finite(out)&out>0]
+    }
+    prev_w<-parse_w(prev$目標權重)
+    if(!length(prev_w)) return(list(ok=FALSE,message="無法還原上一季正式目標權重。"))
+    prev_entry<-as.Date(prev$成交日);reb_date<-as.Date(latest$成交日)
+    d<-as.data.frame(data());d$date<-as.Date(d$date)
+    asof<-max(d$date[d$symbol=="0050"&is.finite(d$adjusted)&d$adjusted>0],na.rm=TRUE)
+    p_at<-function(sym,day){
+      z<-d[d$symbol==sym&d$date<=as.Date(day)&is.finite(d$adjusted)&d$adjusted>0,,drop=FALSE]
+      if(!nrow(z))return(NA_real_);z<-z[order(z$date),,drop=FALSE];utils::tail(z$adjusted,1L)
+    }
+    old_start<-vapply(names(prev_w),p_at,numeric(1),day=prev_entry)
+    old_rebal<-vapply(names(prev_w),p_at,numeric(1),day=reb_date)
+    old_value<-prev_w*old_rebal/old_start
+    old_w<-if(all(is.finite(old_value))&&sum(old_value)>0)old_value/sum(old_value) else NULL
+    if(is.null(old_w))return(list(ok=FALSE,message="上一季持股在當季正式成交日有缺價，停止比較，不使用未來價格補值。"))
+    old_px<-vapply(names(old_w),p_at,numeric(1),day=asof)
+    new_px0<-vapply(names(official_w),p_at,numeric(1),day=reb_date)
+    new_px1<-vapply(names(official_w),p_at,numeric(1),day=asof)
+    etf0<-p_at("0050",reb_date);etf1<-p_at("0050",asof)
+    if(any(!is.finite(old_px)|!is.finite(new_px0)|!is.finite(new_px1))||
+       !is.finite(etf0)||!is.finite(etf1))
+      return(list(ok=FALSE,message="同一比較期間有缺價；已停止以不完整價格計算績效。"))
+    cap<-1000000
+    inv<-function(w,ret,cost0){
+      ret<-ret[names(w)];gross<-sum(w*ret)
+      if(cost0) {
+        amt<-cap*w;fee<-sum(pmax(P10_COST$min_fee,amt*P10_COST$fee));slip<-sum(amt*P10_COST$slip)
+        cost<-fee+slip
+      } else {fee<-slip<-cost<-0}
+      list(gross=gross,net=(cap-cost)*(1+gross)/cap-1,cost=cost)
+    }
+    old<-inv(old_w,old_px/vapply(names(old_w),p_at,numeric(1),day=reb_date)-1,FALSE)
+    new<-inv(official_w,new_px1/new_px0-1,TRUE)
+    etf_cost<-max(P10_COST$min_fee,cap*P10_COST$fee)+cap*P10_COST$slip
+    etf_gross<-etf1/etf0-1;etf_net<-(cap-etf_cost)*(1+etf_gross)/cap-1
+    rec_sel<-v4_sel();rec_w<-v4_w()
+    allsyms<-unique(c(names(old_w),names(official_w),names(rec_w)))
+    weight_table<-data.frame(symbol=allsyms,
+      上季實際權重=old_w[allsyms],本季正式目標權重=official_w[allsyms],
+      當日最新建議權重=rec_w[allsyms],stringsAsFactors=FALSE)
+    for(nm in c("上季實際權重","本季正式目標權重","當日最新建議權重"))
+      weight_table[[nm]][!is.finite(weight_table[[nm]])]<-0
+    weight_table$股票<-get_stock_name(weight_table$symbol)
+    weight_table$異動狀態<-ifelse(weight_table$symbol%in%names(official_w)&weight_table$symbol%in%names(old_w),"保留",
+      ifelse(weight_table$symbol%in%names(official_w),"新增",ifelse(weight_table$symbol%in%names(old_w),"剔除","僅最新建議")))
+    weight_table<-weight_table[,c("股票","symbol","異動狀態","上季實際權重","本季正式目標權重","當日最新建議權重")]
+    for(nm in names(weight_table)[4:6])weight_table[[nm]]<-sprintf("%.1f%%",100*weight_table[[nm]])
+    rows<-data.frame(組合=c("上季持股續抱","本季正式 0010","同期 0050"),
+      起始日期=as.character(reb_date),截止日期=as.character(asof),
+      起始資金="NT$ 1,000,000",
+      區間毛報酬=sprintf("%+.2f%%",100*c(old$gross,new$gross,etf_gross)),
+      買入成本=formatC(round(c(old$cost,new$cost,etf_cost)),format="d",big.mark=","),
+      區間淨報酬=sprintf("%+.2f%%",100*c(old$net,new$net,etf_net)),
+      stringsAsFactors=FALSE)
+    list(ok=TRUE,message=paste0("三組均自 ",reb_date," 起算至 ",asof,
+      "；上季續抱自比較起點起無交易，正式本季組及 0050 計入起始買入手續費與滑價。"),
+      summary=rows,weights=weight_table)
+  })
+  output$g10_rebalance_compare_meta<-shiny::renderUI({
+    z<-g10_rebalance_compare();tags$div(class=if(isTRUE(z$ok))"time-info" else "warning-note",z$message)
+  })
+  output$g10_rebalance_compare_table<-shiny::renderTable({
+    z<-g10_rebalance_compare();if(!isTRUE(z$ok))return(data.frame(說明=z$message))
+    z$summary
+  },striped=TRUE,bordered=TRUE,hover=TRUE)
+
+  c55_oos <- shiny::eventReactive(c55_run_all_count(),{
+    r<-v5_bt();shiny::req(!is.null(r),nrow(r$quarters)>0)
+    q<-r$quarters
+    q$評分日<-as.Date(q$評分日);q$成交日<-as.Date(q$成交日);q$出場日<-as.Date(q$出場日)
+    cut<-as.Date("2022-01-01")
+    dev<-q[q$評分日<cut&q$出場日<cut,,drop=FALSE]
+    heldout<-q[q$評分日>=cut&q$成交日>=cut,,drop=FALSE]
+    crossing<-q[q$評分日<cut&q$出場日>=cut,,drop=FALSE]
+    metrics<-function(z,label){
+      if(!nrow(z))return(data.frame(期間=label,完整季度數=0,累積報酬="資料不足",
+        年化報酬="資料不足",波動率="資料不足",最大回撤="資料不足",
+        季度勝率="資料不足",平均SpearmanIC="資料不足",相對0050超額="資料不足",
+        開始日="—",結束日="—",stringsAsFactors=FALSE))
+      day<-r$daily;day$date<-as.Date(day$date)
+      start<-min(z$成交日);end<-max(z$出場日)
+      pre<-which(day$date<start)
+      base10<-if(length(pre))day$equity10[max(pre)] else 1
+      base50<-if(length(pre))day$equity50[max(pre)] else 1
+      path<-day[day$date>=start&day$date<=end,,drop=FALSE]
+      e10<-c(base10,path$equity10);e50<-c(base50,path$equity50)
+      lr<-diff(log(e10));years<-as.numeric(end-start)/365.25
+      cum10<-prod(1+z$淨報酬)-1;cum50<-prod(1+z$基準0050)-1
+      vol<-if(length(lr)>1L)stats::sd(lr)*sqrt(252) else NA_real_
+      dd<-min(e10/cummax(e10)-1,na.rm=TRUE)
+      ann<-if(years>0&&cum10>-1)(1+cum10)^(1/years)-1 else NA_real_
+      data.frame(期間=label,完整季度數=nrow(z),累積報酬=sprintf("%+.2f%%",100*cum10),
+        年化報酬=if(is.finite(ann))sprintf("%+.2f%%",100*ann) else "—",
+        波動率=if(is.finite(vol))sprintf("%.2f%%",100*vol) else "—",
+        最大回撤=sprintf("%.2f%%",100*dd),
+        季度勝率=sprintf("%.1f%%",100*mean(z$淨報酬>z$基準0050)),
+        平均SpearmanIC=if(any(is.finite(z$IC)))sprintf("%.3f",mean(z$IC,na.rm=TRUE)) else "—",
+        相對0050超額=sprintf("%+.2f%%",100*(cum10-cum50)),
+        開始日=as.character(start),結束日=as.character(end),stringsAsFactors=FALSE)
+    }
+    list(table=rbind(metrics(dev,"開發參考期（完整出場早於分界）"),
+                     metrics(heldout,"歷史保留測試（2022 起完整持有季）")),
+      dev_n=nrow(dev),test_n=nrow(heldout),cross_n=nrow(crossing),cut=cut,
+      version=r$version)
+  },ignoreInit=TRUE)
+  output$c55_oos_meta<-shiny::renderUI({
+    if(c55_run_all_count()==0L)
+      return(tags$div(class="time-info","尚未執行。結果沿用固定 70／30、季度評分與 GARCH 規則，不會以後段測試結果重選參數。"))
+    z<-c55_oos()
+    tags$div(class="time-info",paste0("歷史切分日：",z$cut,"｜開發期完整季度 ",z$dev_n,
+      "｜保留測試完整季度 ",z$test_n,"｜跨越切分日並排除 ",z$cross_n,
+      "｜此歷史測試已被研究者檢視，並非完全獨立樣本外。"))
+  })
+  output$c55_oos_table<-shiny::renderTable({
+    if(c55_run_all_count()==0L)return(NULL)
+    c55_oos()$table
+  },striped=TRUE,bordered=TRUE,hover=TRUE)
+  output$c55_forward_snapshot_status<-shiny::renderUI({
+    f<-"data/daily_selection_snapshots.csv"
+    if(!file.exists(f))return(tags$div(class="warning-note","目前尚無已保存的每日前瞻選股快照。資料更新成功後才會建立，不以今天的歷史重算冒充過去真實訊號。"))
+    z<-utils::read.csv(f,colClasses="character",stringsAsFactors=FALSE,fileEncoding="UTF-8")
+    days<-sort(unique(z$data_date));latest<-if(length(days))utils::tail(days,1L) else "—"
+    tags$div(class="time-info",paste0("已保存前瞻快照 ",length(days)," 個資料日／",nrow(z),
+      " 筆股票紀錄；最新資料日 ",latest,"。快照累積期間尚短，未來 63 日報酬尚未成熟，不發布前瞻勝率。"))
+  })
+  output$g10_rebalance_weights<-shiny::renderTable({
+    z<-g10_rebalance_compare();if(!isTRUE(z$ok))return(data.frame(說明=z$message))
+    z$weights
+  },striped=TRUE,bordered=TRUE,hover=TRUE)
+
+  output$g10_quarter_turnover_summary <- shiny::renderUI({
+    r<-v5_bt();shiny::req(!is.null(r),nrow(r$quarters)>0)
+    q<-r$quarters
+    tags$div(class="time-info",paste0("正式回測共 ",nrow(q)," 季；首次建倉另列 ",
+      sprintf("%.1f%%",sum(q$首次建倉換手率,na.rm=TRUE)*100),"、首次成本 NT$ ",
+      formatC(round(sum(q$首次建倉成本,na.rm=TRUE)),format="d",big.mark=","),
+      "。累積毛報酬 ",sprintf("%+.2f%%",r$stats$gross_cum*100),
+      "；累積淨報酬（含季度及首次建倉成本） ",sprintf("%+.2f%%",r$stats$cum*100),"。"))
+  })
+  output$g10_quarter_turnover_table <- shiny::renderTable({
+    r<-v5_bt();shiny::req(!is.null(r),nrow(r$quarters)>0)
+    q<-utils::tail(r$quarters,12L)
+    data.frame(報酬所屬持有季=paste0(format(as.Date(q$成交日),"%Y")," Q",
+       (as.integer(format(as.Date(q$成交日),"%m"))-1L)%/%3L+1L),
+      再平衡事件季=paste0(format(as.Date(q$出場日),"%Y")," Q",
+        (as.integer(format(as.Date(q$出場日),"%m"))-1L)%/%3L+1L),
+      再平衡日=as.character(q$出場日),
+      評分日=as.character(q$評分日),成交日=as.character(q$成交日),出場日=as.character(q$出場日),
+      目標權重單邊換手率=sprintf("%.1f%%",q$目標權重單邊換手率*100),
+      成交金額換手率=sprintf("%.1f%%",q$成交金額換手率*100),
+      首次建倉換手率=sprintf("%.1f%%",q$首次建倉換手率*100),
+      保留股票=q$保留股票,新增股票=q$新增股票,剔除股票=q$剔除股票,
+      交易成本=formatC(round(q$成本合計),format="d",big.mark=","),
+      毛報酬=sprintf("%+.2f%%",q$毛報酬*100),淨報酬=sprintf("%+.2f%%",q$淨報酬*100),
+      check.names=FALSE,stringsAsFactors=FALSE)
+  },striped=TRUE,bordered=TRUE,hover=TRUE)
   
   output$g10_weights <- shiny::renderTable({
-    s <- v4_sel()
-    w <- v4_w()
+    snap <- c55_weight_snapshot()
+    s <- snap$sel
+    w <- snap$w
     cap <- as.numeric(input$g10_capital)
     amt <- as.numeric(w[s$symbol]) * cap
+    displayed <- if(identical(snap$mode,"actual_holdings")) "當日實際持倉權重" else
+      if(identical(snap$mode,"quarter_target")) "季初目標權重" else "當日最新建議權重"
     
-    data.frame(
+    out<-data.frame(
       排名 = seq_len(nrow(s)),
       股票 = paste0(s$name, "（", s$symbol, "）"),
       產業 = s$industry,
@@ -13562,10 +14338,17 @@ server <- function(input, output, session) {
       動能分 = sprintf("%.1f", s$mom_score),
       風險穩定分 = sprintf("%.1f", s$risk_score),
       `GARCH 比值` = ifelse(is.finite(s$ratio), sprintf("%.2f", s$ratio), "—"),
+      權重類型=displayed,
       權重 = sprintf("%.1f%%", as.numeric(w[s$symbol]) * 100),
       金額 = formatC(round(amt), format = "d", big.mark = ","),
       check.names = FALSE, stringsAsFactors = FALSE
     )
+    cash_w<-if(all(is.finite(as.numeric(w))))max(0,1-sum(as.numeric(w))) else NA_real_
+    rbind(out,data.frame(排名="—",股票="現金",產業="現金",
+      `0010 分`="—",動能分="—",風險穩定分="—",`GARCH 比值`="—",
+      權重類型=displayed,權重=if(is.finite(cash_w))sprintf("%.1f%%",cash_w*100) else "資料未就緒",
+      金額=if(is.finite(cash_w))formatC(round(cap*cash_w),format="d",big.mark=",") else "—",
+      check.names=FALSE,stringsAsFactors=FALSE))
   }, striped = TRUE, bordered = TRUE, hover = TRUE)
   
   output$g10_cost <- shiny::renderTable({
@@ -13762,7 +14545,7 @@ server <- function(input, output, session) {
     )
   }, striped = TRUE, bordered = TRUE, hover = TRUE)
 
-  v4ts_persist <- shiny::eventReactive(input$v4ts_run_persist, {
+  v4ts_persist <- shiny::eventReactive(c55_run_all_count(), {
     pm <- v4_pm()
     n <- nrow(pm)
     shiny::req(n > 400)
@@ -13774,7 +14557,7 @@ server <- function(input, output, session) {
     withProgress(message = "計算動能持續性…", value = 0.5, {
       v4_persistence(r, idx, 126)
     })
-  })
+  },ignoreInit=TRUE)
 
   output$v4ts_persist <- shiny::renderTable({
     x <- v4ts_persist()
@@ -13887,7 +14670,7 @@ server <- function(input, output, session) {
     ))
   }
 
-  g10_bt <- shiny::eventReactive(input$g10_run_bt, {
+  g10_bt <- shiny::eventReactive(c55_run_all_count(), {
     cap <- input$g10_cap
     if (is.null(cap) || !is.finite(cap)) cap <- 0.20
     sch <- input$g10_scheme
@@ -13899,7 +14682,39 @@ server <- function(input, output, session) {
                     setProgress(k / nn, detail = paste0("第 ", k, " / ", nn, " 季"))
                   })
     })
-  })
+  },ignoreInit=TRUE)
+
+  # One entry point runs the dashboard's primary research calculations on
+  # first load and whenever the cover button is pressed.
+  shiny::observeEvent(c55_run_all_count(), {
+    token<-c55_run_all_count()
+    if(token<1L)return()
+    labels<-c("季度策略回測","全體GARCH估計","全體收斂檢查",
+      "單日與63日樣本外比較","選股權重歷史比較","2022時間切分驗證",
+      "動能持續性","個人模擬投資","既有季度比較")
+    jobs<-list(
+      function()v5_bt(),
+      function()g10_store(),
+      function()v5_gall(),
+      function()v22_all_oos(),
+      function()rank_lab_history(),
+      function()c55_oos(),
+      function()v4ts_persist(),
+      function()c55_simulation(),
+      function()g10_bt()
+    )
+    failed<-character()
+    shiny::withProgress(message="一鍵執行全部分析…",value=0,{
+      for(i in seq_along(jobs)){
+        c55_run_all_status(paste0("正在執行（",i,"/",length(jobs),"）：",labels[i]))
+        tryCatch(jobs[[i]](),error=function(e){failed<<-c(failed,paste0(labels[i],"：",conditionMessage(e)));NULL})
+        shiny::incProgress(1/length(jobs),detail=labels[i])
+      }
+    })
+    c55_run_all_status(if(length(failed))
+      paste0("已完成 ",length(jobs)-length(failed)," / ",length(jobs)," 項；未完成：",paste(failed,collapse="；")) else
+      paste0("全部 ",length(jobs)," 項分析已完成；按此按鈕可重新整理所有結果。"))
+  },ignoreInit=TRUE,priority=-100)
 
 
   # ==========================================================

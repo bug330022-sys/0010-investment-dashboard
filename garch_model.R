@@ -120,6 +120,10 @@ garch11_fit <- function(r_pct, maxit = 2000, burn = 20) {
     converged = isTRUE(best$convergence == 0),
     sigma2 = v,
     sigma2_last = v[n],
+    # sigma2_last is h_T (the variance conditional on information through T-1);
+    # r_last_pct is the latest observed innovation needed for h_(T+1).
+    r_last_pct = r[n],
+    h_last_index = n,
     lb_stat = if (inherits(q, "try-error")) NA_real_ else as.numeric(q$statistic),
     lb_p    = if (inherits(q, "try-error")) NA_real_ else as.numeric(q$p.value)
   )
@@ -130,11 +134,19 @@ garch11_fit <- function(r_pct, maxit = 2000, burn = 20) {
 # ------------------------------------------------------------
 
 garch11_forecast <- function(fit, h = 63) {
+  if (is.null(fit$sigma2_last) || !is.finite(fit$sigma2_last) ||
+      is.null(fit$r_last_pct) || !is.finite(fit$r_last_pct))
+    stop("GARCH fit 缺少最後一期條件變異數或最新報酬。")
+  if (!is.numeric(h) || length(h) != 1L || !is.finite(h) || h < 1)
+    stop("預測期數 h 必須是正整數。")
+  h <- as.integer(h)
   v <- fit$sigma2_last
-  rho <- fit$persistence
   out <- numeric(h)
-  for (i in seq_len(h)) {
-    v <- fit$omega + rho * v
+  # h_T is formed using r_(T-1); use the latest observed r_T exactly once.
+  v <- fit$omega + fit$alpha * fit$r_last_pct^2 + fit$beta * v
+  out[1L] <- v
+  if (h > 1L) for (i in 2:h) {
+    v <- fit$omega + fit$persistence * v
     out[i] <- v
   }
   out
@@ -143,7 +155,7 @@ garch11_forecast <- function(fit, h = 63) {
 # 未來 h 日的年化波動、1 日 VaR / CVaR（常態假設）
 garch11_summary <- function(fit, h = 63) {
   fv <- garch11_forecast(fit, h)
-  s1 <- sqrt(fit$sigma2_last)
+  s1 <- sqrt(fv[1L])
   list(
     forecast_vol = sqrt(mean(fv) * GARCH_TD) / 100,
     next_vol = sqrt(fv[1] * GARCH_TD) / 100,
