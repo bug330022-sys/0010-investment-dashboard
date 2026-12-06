@@ -4880,19 +4880,22 @@
   },
   "files": {
     "app.R": {
-      "checksum": "556f142a7772d84b9e22c33442125081"
+      "checksum": "6b8cbaba8aaf9684fa5f3c7bb05c2b73"
     },
     "c55_daily_snapshot.R": {
       "checksum": "14cfa459ba729b30f377e3ffa25118e1"
     },
     "c55_simulation.R": {
-      "checksum": "9dc063db24b2b6a3896ecc7dc0b7895d"
+      "checksum": "bdec1bc416dcde7efe6e9121bc0b9205"
     },
     "data/c55_analysis_precomputed.rds": {
-      "checksum": "0c551a3480e03849f165bf9c2d22e13a"
+      "checksum": "3e33f08849068347dbeb21863c63d5bc"
     },
     "data/c55_backtest_precomputed.rds": {
       "checksum": "13eafba1f54a793dc081a0fda6f33f43"
+    },
+    "data/c55_rolling_precomputed.rds": {
+      "checksum": "3e9bb4ceb382ed92bbfa3c1aec62781d"
     },
     "data/daily_selection_snapshots.csv": {
       "checksum": "7deef5f8c32410f865ee5be796d45839"
@@ -4904,7 +4907,7 @@
       "checksum": "3c3c74e322802334f16123bab257bfee"
     },
     "data/garch_quarter_cache.rds": {
-      "checksum": "54f3ad7dbcc273987f2bef6f43d88f91"
+      "checksum": "43e56b0e580e91a3178c65ab8871395c"
     },
     "data/initial_data.rds": {
       "checksum": "e3daf73caade05278857c6f36ef6fe7e"
@@ -4934,7 +4937,7 @@
       "checksum": "8f3af06d9c4d32898a1a7959b7f12905"
     },
     "v5_backtest.R": {
-      "checksum": "3ea2a679771a81a2e048e169cdfde853"
+      "checksum": "f15b9f8ae9cef306f2e239b80ad02610"
     },
     "v5_garch_diag.R": {
       "checksum": "4a67644b0640ce4f1b192efac377f83f"
