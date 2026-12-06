@@ -1322,18 +1322,11 @@ prepare_stock_data <- function(raw_data) {
   # 股票名稱與產業
   # ----------------------------------------------------------
   
-  x$name <- vapply(
-    x$symbol,
-    get_stock_name,
-    character(1)
-  )
-  
-  x$industry <- vapply(
-    x$symbol,
-    get_stock_industry,
-    character(1)
-  )
-  
+  symbols <- unique(x$symbol)
+  index <- match(x$symbol, symbols)
+  x$name <- get_stock_name(symbols)[index]
+  x$industry <- get_stock_industry(symbols)[index]
+
   x$industry_group <-
     ifelse(
       x$industry %in%
@@ -1430,9 +1423,12 @@ if (!file.exists(DATA_FILE)) {
   )
 }
 
-initial_data <- prepare_stock_data(
-  readRDS(DATA_FILE)
-)
+stock_snapshot <- shiny::reactiveFileReader(60000, NULL, DATA_FILE, function(path) {
+  raw <- readRDS(path)
+  prepared <- prepare_stock_data(raw)
+  list(data = prepared, version = digest::digest(raw, algo = "xxhash64"))
+})
+initial_data <- shiny::isolate(stock_snapshot()$data)
 
 data_min_date <- min(
   initial_data$date,
@@ -3931,10 +3927,7 @@ tabPanel("研究方法",
             h2("任一交易日進場，能跑贏 0050 嗎？"),
             p("每日資料更新後預先試算。每個進場日使用前一交易日的資料評分，進場日收盤建倉，並以相同資金和日期比較 0050。兩組都扣除買入成本。"),
             p("長條圖顯示各持有期間的勝率。固定天數共用同一批進場日；下一季首日的實際持有天數各異。歷史選股使用目前成分股做代理，且相鄰樣本期間重疊。GARCH 沿用最近已完成季度的估計，其他選股分數按日更新。"),
-            uiOutput("c55_roll_range"),
-            downloadButton("c55_roll_csv", "下載逐日明細 CSV"),
-            plotOutput("c55_roll_plot", height = "280px"),
-            tableOutput("c55_roll_summary")
+            uiOutput("c55_roll_content")
           )
         ),
 tabPanel(
@@ -4239,16 +4232,30 @@ c55_model_files <- c("app.R", "garch_model.R", "p10_model.R", "v4_score.R",
   "v4_ts.R", "v4_drawdown.R", "v5_backtest.R", "v5_garch_diag.R", "v5_server.R", "c55_simulation.R")
 c55_model_id <- unname(tools::md5sum(c55_model_files))
 
+# Keep one parsed data snapshot and one copy of the batch results per R worker.
+stock_by_symbol <- shiny::reactive(split(stock_snapshot()$data, stock_snapshot()$data$symbol))
+stock_benchmark <- shiny::reactive({
+  x <- stock_by_symbol()[["0050"]]
+  x[order(x$date), , drop = FALSE]
+})
+read_optional_rds <- function(path) {
+  shiny::reactivePoll(60000, NULL,
+    checkFunc = function() file.info(path)[, c("mtime", "size")],
+    valueFunc = function() if (file.exists(path)) tryCatch(readRDS(path), error = function(e) NULL))
+}
+analysis_bundle <- read_optional_rds(c55_cache_path)
+rolling_bundle <- read_optional_rds("data/c55_rolling_precomputed.rds")
+
 server <- function(input, output, session) {
   analysis_version <- shiny::reactive({
     c55_membership_epoch()
-    list(data = digest::digest(raw_data(), algo = "xxhash64"),
+    list(data = stock_snapshot()$version,
          membership = unname(tools::md5sum("data/0050_membership_history.csv")),
          model = c55_model_id)
   })
   precomputed <- shiny::reactive({
     version <- analysis_version()
-    bundle <- tryCatch(readRDS(c55_cache_path), error = function(e) NULL)
+    bundle <- analysis_bundle()
     if (identical(bundle$version, version)) bundle$results else NULL
   })
   analysis_key <- function(name, settings) digest::digest(list(name, settings))
@@ -4278,7 +4285,7 @@ server <- function(input, output, session) {
 
   # v5：季度策略回測（下一交易日進場）、GARCH 診斷、樣本外評估
   c55_run_all_count <- shiny::reactiveVal(0L)
-  c55_run_all_status <- shiny::reactiveVal("進站時會自動載入預算結果並完成所需分析。")
+  c55_run_all_status <- shiny::reactiveVal("各頁會自動載入所需分析。更改模型設定後，可用此按鈕更新。")
   shiny::observeEvent(input$c55_run_all, {
     c55_run_all_count(c55_run_all_count()+1L)
   },ignoreInit=TRUE)
@@ -4436,17 +4443,22 @@ server <- function(input, output, session) {
     }
   )
   c55_roll_bundle <- shiny::reactive({
-    path <- "data/c55_rolling_precomputed.rds"
-    bundle <- if (file.exists(path)) tryCatch(readRDS(path), error = function(e) NULL) else NULL
-    shiny::validate(shiny::need(!is.null(bundle), "逐日進場資料尚待批次預算。"))
+    bundle <- rolling_bundle()
+    shiny::validate(shiny::need(!is.null(bundle) && nrow(bundle$rows) > 0,
+      "逐日進場預算檔缺失或無法讀取。部署需包含 data/c55_rolling_precomputed.rds。"))
     shiny::validate(shiny::need(identical(bundle$version, analysis_version()),
-      "逐日進場資料與目前行情版本不同，請等待預算更新。"))
+      "逐日進場預算和目前的資料或模型版本不同，請更新部署。"))
     bundle
   })
-  output$c55_roll_range <- shiny::renderUI({
+  output$c55_roll_content <- shiny::renderUI({
     dates <- range(c55_roll_bundle()$rows$進場日)
-    dateRangeInput("c55_roll_dates", "進場日期（預算涵蓋）", start = dates[1],
-      end = dates[2], min = dates[1], max = dates[2], language = "zh-TW")
+    tagList(
+      dateRangeInput("c55_roll_dates", "進場日期（預算涵蓋）", start = dates[1],
+        end = dates[2], min = dates[1], max = dates[2], language = "zh-TW"),
+      downloadButton("c55_roll_csv", "下載逐日明細 CSV"),
+      plotOutput("c55_roll_plot", height = "280px"),
+      tableOutput("c55_roll_summary")
+    )
   })
   c55_rolling <- shiny::reactive({
     rows <- c55_roll_bundle()$rows
@@ -5081,7 +5093,7 @@ server <- function(input, output, session) {
   
   # ---- 分數表（若 GARCH 表已存在就一併納入）----
   c55_live_garch_cache <- new.env(parent=emptyenv())
-  v4_tbl <- shiny::reactive({
+  v4_tbl <- shiny::bindCache(shiny::reactive({
     d <- as.data.frame(data())
     d$date <- as.Date(d$date)
     asof <- max(d$date[is.finite(d$adjusted)&d$adjusted>0],na.rm=TRUE)
@@ -5089,7 +5101,7 @@ server <- function(input, output, session) {
     g <- v5_garch_snapshot(d[d$date<=asof,,drop=FALSE],asof,
       c55_live_garch_cache,cache_path="data/garch_live_cache.rds")
     v4_score_table(d[d$date<=asof,,drop=FALSE],end_date=asof,garch_tbl=g)
-  })
+  }), analysis_version(), "latest-0010-score", cache = "app")
   
   v4_sel <- shiny::reactive({
     t <- v4_tbl()
@@ -5890,19 +5902,8 @@ output$v8_0050_daily_log <- shiny::renderPlot({
   # 不需要重新啟動網站。
   # ==========================================================
   
-  raw_data <- reactiveFileReader(
-    intervalMillis = 60000,
-    session = session,
-    filePath = DATA_FILE,
-    readFunc = readRDS
-  )
-  
-  data <- reactive({
-    prepare_stock_data(
-      raw_data()
-    )
-  })
-  
+  data <- reactive(stock_snapshot()$data)
+
   trading_dates <- reactive({
     sort(
       unique(
@@ -6519,8 +6520,8 @@ output$v8_0050_daily_log <- shiny::renderPlot({
   selected_market_date <- reactive({
     req(input$market_observation_date)
     requested <- as.Date(input$market_observation_date)
-    available <- sort(unique(as.Date(data()$date[
-      data()$symbol == "0050" & is.finite(data()$adjusted) & data()$adjusted > 0])))
+    benchmark <- stock_benchmark()
+    available <- benchmark$date[is.finite(benchmark$adjusted) & benchmark$adjusted > 0]
     # Market snapshots are point-in-time: a holiday/weekend maps backward only.
     c55_date_on_or_before(available,requested)
   })
@@ -6788,7 +6789,7 @@ output$v8_0050_daily_log <- shiny::renderPlot({
       input$market_chart_date_range
     )
     
-    x <- data() %>%
+    x <- stock_benchmark() %>%
       filter(
         symbol == "0050",
         date >= as.Date(
@@ -6954,7 +6955,7 @@ output$v8_0050_daily_log <- shiny::renderPlot({
       end_index - 251
     )
     
-    x <- data() %>%
+    x <- stock_benchmark() %>%
       filter(
         symbol == "0050",
         date >= dates[start_index],
@@ -7121,29 +7122,15 @@ output$v8_0050_daily_log <- shiny::renderPlot({
     
     d <- selected_market_date()
     
-    x <- data() %>%
-      filter(
-        symbol %in% stock_info$symbol,
-        date <= d,
-        is.finite(log_return)
-      ) %>%
-      group_by(symbol) %>%
-      arrange(date, .by_group = TRUE) %>%
-      slice_tail(n = 30) %>%
-      summarise(
-        n = n(),
-        return_30d =
-          ifelse(
-            n >= 20,
-            sum(log_return, na.rm = TRUE),
-            NA_real_
-          ),
-        .groups = "drop"
-      ) %>%
-      filter(
-        is.finite(return_30d)
-      )
-    
+    stocks <- stock_by_symbol()
+    symbols <- intersect(names(stocks), stock_info$symbol)
+    returns <- vapply(stocks[symbols], function(stock) {
+      r <- tail(stock$log_return[stock$date <= d & is.finite(stock$log_return)], 30L)
+      if (length(r) >= 20L) sum(r) else NA_real_
+    }, numeric(1))
+    x <- data.frame(symbol = symbols, return_30d = unname(returns))
+    x <- x[is.finite(x$return_30d), , drop = FALSE]
+
     req(
       nrow(x) > 0
     )
@@ -9082,12 +9069,10 @@ output$v8_0050_daily_log <- shiny::renderPlot({
   market_snapshot <- reactive({
     d <- selected_market_date()
     req(!is.na(d))
-    x <- as.data.frame(data())
-    x$date <- as.Date(x$date)
-    price <- x[x$symbol == "0050" & x$date <= d & is.finite(x$adjusted) & x$adjusted > 0,,drop=FALSE]
-    price <- price[order(price$date),,drop=FALSE]
-    ret <- x[x$symbol == "0050" & x$date <= d & is.finite(x$log_return),,drop=FALSE]
-    ret <- ret[order(ret$date),,drop=FALSE]
+    benchmark <- stock_benchmark()
+    price <- benchmark[benchmark$date <= d & is.finite(benchmark$adjusted) &
+      benchmark$adjusted > 0, , drop = FALSE]
+    ret <- benchmark[benchmark$date <= d & is.finite(benchmark$log_return), , drop = FALSE]
     actual_date <- if(nrow(price)) utils::tail(price$date,1L) else as.Date(NA)
     if(nrow(price)) {
       p <- utils::tail(price$adjusted,1L)
@@ -9106,7 +9091,9 @@ output$v8_0050_daily_log <- shiny::renderPlot({
     ratio <- if(is.finite(recent)&&is.finite(annual)&&annual>0) recent/annual else NA_real_
     vol <- if(!is.finite(ratio)) "資料不足（需 21／252 個報酬日）" else
       if(ratio>=1.20) "波動偏高" else if(ratio<=0.80) "波動偏低" else "接近一年水準"
-    today <- x[x$symbol %in% stock_info$symbol & x$date==actual_date & is.finite(x$daily_return),,drop=FALSE]
+    x <- data()
+    today <- x[x$date == actual_date & is.finite(x$daily_return) &
+      x$symbol %in% stock_info$symbol, , drop = FALSE]
     list(date=actual_date,requested=as.Date(input$market_observation_date),price=p,
       trend=trend,rsi=rsi,vol=vol,ratio=ratio,recent_vol=recent,annual_vol=annual,
       last_return=if(nrow(ret)&&utils::tail(ret$date,1L)==actual_date) utils::tail(ret$log_return,1L) else NA_real_,
@@ -14849,9 +14836,9 @@ output$v8_0050_daily_log <- shiny::renderPlot({
     c55_run_all_count(c55_run_all_count() + 1L)
   }, ignoreInit = TRUE)
 
-  # One entry point runs the dashboard's primary research calculations on
-  # first load and whenever the cover button is pressed.
-  shiny::observeEvent(c55_run_all_count(), {
+  # Initial navigation loads only the results requested by visible pages.
+  # The cover button still runs the complete list on request.
+  shiny::observeEvent(input$c55_run_all, {
     token<-c55_run_all_count()
     if(token<1L)return()
     labels<-c("季度策略回測","全體GARCH估計","全體收斂檢查",

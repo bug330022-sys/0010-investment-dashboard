@@ -1,3 +1,8 @@
+# Cache artifacts must be present before publishing an updated dashboard.
+required <- c("data/c55_analysis_precomputed.rds", "data/c55_backtest_precomputed.rds",
+  "data/c55_rolling_precomputed.rds")
+missing <- required[!file.exists(required)]
+if (length(missing)) stop("Missing deployment files: ", paste(missing, collapse = ", "))
 # Refresh the file inventory used by Posit Connect Cloud.
 path <- "manifest.json"
 manifest <- jsonlite::fromJSON(path, simplifyVector = FALSE)
