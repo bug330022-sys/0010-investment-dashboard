@@ -4214,10 +4214,50 @@ tabPanel("個人模擬投資",
 
 
 # ============================================================
+# A cache belongs to one data snapshot, historical universe and code revision.
+c55_cache_path <- "data/c55_analysis_precomputed.rds"
+c55_model_files <- c("app.R", "garch_model.R", "p10_model.R", "v4_score.R",
+  "v4_ts.R", "v4_drawdown.R", "v5_backtest.R", "v5_garch_diag.R", "v5_server.R", "c55_simulation.R")
+c55_model_id <- unname(tools::md5sum(c55_model_files))
+
 server <- function(input, output, session) {
+  analysis_version <- shiny::reactive({
+    c55_membership_epoch()
+    list(data = digest::digest(raw_data(), algo = "xxhash64"),
+         membership = unname(tools::md5sum("data/0050_membership_history.csv")),
+         model = c55_model_id)
+  })
+  precomputed <- shiny::reactive({
+    version <- analysis_version()
+    bundle <- tryCatch(readRDS(c55_cache_path), error = function(e) NULL)
+    if (identical(bundle$version, version)) bundle$results else NULL
+  })
+  analysis_key <- function(name, settings) digest::digest(list(name, settings))
+  cached_analysis <- function(name, settings, calculate) {
+    result <- shiny::bindCache(shiny::reactive({
+      key <- analysis_key(name, settings())
+      entry <- precomputed()[[key]]
+      if (!is.null(entry)) return(entry)
+      calculate()
+    }), name, settings(), analysis_version(), cache = "app")
+    shiny::bindEvent(result, if (c55_run_all_count() > 0L) c55_run_all_count())
+  }
+  estimate_window <- function(value) {
+    n <- suppressWarnings(as.integer(value))
+    if (length(n) == 1L && n %in% c(500L, 1000L, 1500L)) n else 1000L
+  }
+  all_window <- function() estimate_window(input$g21_all_window)
+  diag_window <- function() estimate_window(input$g10_window)
+  score_weight <- function() if (is.null(input$rank_lab_mom_weight)) 70 else
+    as.numeric(input$rank_lab_mom_weight)
+  quarter_settings <- function() list(
+    cap = if (is.null(input$g10_cap) || !is.finite(input$g10_cap)) .20 else input$g10_cap,
+    scheme = if (is.null(input$g10_scheme)) "inv_vol" else input$g10_scheme
+  )
+
   # v5：季度策略回測（下一交易日進場）、GARCH 診斷、樣本外評估
   c55_run_all_count <- shiny::reactiveVal(0L)
-  c55_run_all_status <- shiny::reactiveVal("網站開啟後會自動執行全部分析。")
+  c55_run_all_status <- shiny::reactiveVal("進站時會自動載入預算結果並完成所需分析。")
   shiny::observeEvent(input$c55_run_all, {
     c55_run_all_count(c55_run_all_count()+1L)
   },ignoreInit=TRUE)
@@ -4263,9 +4303,17 @@ server <- function(input, output, session) {
     },error=function(e)c55_membership_status(paste0("匯入失敗：",conditionMessage(e))))
   },ignoreInit=TRUE)
 
-  c55_simulation <- shiny::eventReactive(c55_run_all_count(), {
+  sim_settings <- function() list(
+    entry = if (is.null(input$c55_sim_entry)) data_max_date else as.Date(input$c55_sim_entry),
+    end = if (is.null(input$c55_sim_end)) data_max_date else as.Date(input$c55_sim_end),
+    capital = if (is.null(input$c55_sim_capital)) 1e6 else as.numeric(input$c55_sim_capital),
+    source = if (is.null(input$c55_sim_source)) "recommendation" else input$c55_sim_source,
+    rebalance = if (is.null(input$c55_sim_rebalance)) "hold" else input$c55_sim_rebalance
+  )
+  c55_simulation <- cached_analysis("c55_simulation", sim_settings, function() {
+    settings <- sim_settings()
     dsim<-as.data.frame(data());dsim$date<-as.Date(dsim$date);dsim$symbol<-as.character(dsim$symbol)
-    capital<-as.numeric(input$c55_sim_capital)
+    capital <- settings$capital
     shiny::validate(shiny::need(is.finite(capital)&&capital>0,"請輸入有效的投入金額。"))
     sim_cache<-new.env(parent=emptyenv())
     score_provider<-function(signal_date,kind="recommendation") {
@@ -4286,10 +4334,10 @@ server <- function(input, output, session) {
       if(is.null(picked)||nrow(picked)!=10L)stop(paste0("",score_date," 依當時資料不足以選出 10 檔。"))
       v4_weights(picked,scheme="inv_vol",cap=.20)
     }
-    c55_simulate_pair(dsim,input$c55_sim_entry,input$c55_sim_end,capital,
-      reselect_quarterly=identical(input$c55_sim_rebalance,"quarterly"),
-      initial_source=as.character(input$c55_sim_source),score_provider=score_provider)
-  },ignoreInit=TRUE)
+    c55_simulate_pair(dsim, settings$entry, settings$end, capital,
+      reselect_quarterly = identical(settings$rebalance, "quarterly"),
+      initial_source = settings$source, score_provider = score_provider)
+  })
   output$c55_sim_meta<-shiny::renderUI({
     if(c55_run_all_count()==0L)return(NULL)
     z<-tryCatch(c55_simulation(),error=function(e)e)
@@ -4447,7 +4495,7 @@ server <- function(input, output, session) {
 
 
   # v22：全體樣本外誤差比較。沿用 v5_garch_oos()；按鈕觸發，結果在同一工作階段快取。
-  v22_all_oos <- shiny::eventReactive(c55_run_all_count(), {
+  v22_all_oos <- cached_analysis("v22_all_oos", function() NULL, function() {
     d <- as.data.frame(data())
     d <- d[d$symbol %in% stock_info$symbol &
              is.finite(d$adjusted) & d$adjusted > 0 & !is.na(d$date), , drop = FALSE]
@@ -4530,7 +4578,7 @@ server <- function(input, output, session) {
        data=hraw,FUN=mean) else data.frame()
     list(stocks = all_stocks, valid = valid, avg = avg, total = length(syms),
          horizon=hraw,horizon_avg=havg)
-  }, ignoreInit = TRUE)
+  })
 
   output$v22_all_status <- shiny::renderUI({
     z <- v22_all_oos()
@@ -5009,9 +5057,8 @@ server <- function(input, output, session) {
 
   # 歷史驗證只在按鈕觸發時計算；當期權重滑桿不會觸發重算或修改正式持倉。
   rank_lab_garch_cache <- new.env(parent=emptyenv())
-  rank_lab_history <- shiny::eventReactive(c55_run_all_count(), {
-    custom_w <- shiny::isolate(input$rank_lab_mom_weight)
-    shiny::req(!is.null(custom_w))
+  rank_lab_history <- cached_analysis("rank_lab_history", score_weight, function() {
+    custom_w <- score_weight()
     cases <- c("純動能 100／0" = 100, "純風險 0／100" = 0,
                "各半 50／50" = 50, "現行 70／30" = 70,
                "自訂權重" = as.numeric(custom_w))
@@ -5113,7 +5160,7 @@ server <- function(input, output, session) {
     }
      list(summary = do.call(rbind, lapply(names(cases), summarise_one)),
           from = min(raw$date), to = max(raw$date), custom = custom_w)
-  },ignoreInit=TRUE)
+  })
 
   output$rank_lab_history_status <- shiny::renderText({
     if (c55_run_all_count() == 0L)
@@ -13109,7 +13156,6 @@ output$v8_0050_daily_log <- shiny::renderPlot({
   # 2. 全成分股 GARCH 表（按鈕觸發 + 快取）
   # ----------------------------------------------------------
   
-  g10_store <- shiny::reactiveVal(NULL)
   # 全體 GARCH 與單檔各自選擇估計視窗；結果附帶「上次實際使用」的設定。
   g21_all_run_meta <- shiny::reactiveVal(NULL)
   g21_window_name <- function(n) {
@@ -13143,11 +13189,8 @@ output$v8_0050_daily_log <- shiny::renderPlot({
              if (is.null(g)) "本次未取得有效估計結果。" else ""))
   })
 
-  shiny::observeEvent(c55_run_all_count(), {
-    chosen_window <- suppressWarnings(as.integer(input$g21_all_window))
-    if (length(chosen_window) != 1L || !(chosen_window %in% c(500L, 1000L, 1500L))) {
-      chosen_window <- 1000L
-    }
+  g10_store <- cached_analysis("g10_store", all_window, function() {
+    chosen_window <- all_window()
     d <- as.data.frame(data())
     syms <- stock_info$symbol
     withProgress(message = "估計 GARCH(1,1)…", value = 0, {
@@ -13160,10 +13203,13 @@ output$v8_0050_daily_log <- shiny::renderPlot({
         }
       )
     })
-    g21_all_run_meta(list(window = chosen_window))
-    g10_store(tbl)
+    tbl
   })
   
+  shiny::observeEvent(c55_run_all_count(), {
+    g21_all_run_meta(list(window = all_window()))
+  })
+
   # v20：全體預測波動排名，只需要有效預測值；歷史波動不影響股票納入。
   # 共用 v19 的既有快取與輸出 ID，避免影響其他頁面。
   g19_g_valid <- shiny::reactive({
@@ -14184,7 +14230,7 @@ output$v8_0050_daily_log <- shiny::renderPlot({
     z$summary
   },striped=TRUE,bordered=TRUE,hover=TRUE)
 
-  c55_oos <- shiny::eventReactive(c55_run_all_count(),{
+  c55_oos <- cached_analysis("c55_oos", function() NULL, function() {
     r<-v5_bt();shiny::req(!is.null(r),nrow(r$quarters)>0)
     q<-r$quarters
     q$評分日<-as.Date(q$評分日);q$成交日<-as.Date(q$成交日);q$出場日<-as.Date(q$出場日)
@@ -14222,7 +14268,7 @@ output$v8_0050_daily_log <- shiny::renderPlot({
                      metrics(heldout,"歷史保留測試（2022 起完整持有季）")),
       dev_n=nrow(dev),test_n=nrow(heldout),cross_n=nrow(crossing),cut=cut,
       version=r$version)
-  },ignoreInit=TRUE)
+  })
   output$c55_oos_meta<-shiny::renderUI({
     if(c55_run_all_count()==0L)
       return(tags$div(class="time-info","尚未執行。結果沿用固定 70／30、季度評分與 GARCH 規則，不會以後段測試結果重選參數。"))
@@ -14499,7 +14545,7 @@ output$v8_0050_daily_log <- shiny::renderPlot({
     )
   }, striped = TRUE, bordered = TRUE, hover = TRUE)
 
-  v4ts_persist <- shiny::eventReactive(c55_run_all_count(), {
+  v4ts_persist <- cached_analysis("v4ts_persist", function() NULL, function() {
     pm <- v4_pm()
     n <- nrow(pm)
     shiny::req(n > 400)
@@ -14511,7 +14557,7 @@ output$v8_0050_daily_log <- shiny::renderPlot({
     withProgress(message = "計算動能持續性…", value = 0.5, {
       v4_persistence(r, idx, 126)
     })
-  },ignoreInit=TRUE)
+  })
 
   output$v4ts_persist <- shiny::renderTable({
     x <- v4ts_persist()
@@ -14624,7 +14670,7 @@ output$v8_0050_daily_log <- shiny::renderPlot({
     ))
   }
 
-  g10_bt <- shiny::eventReactive(c55_run_all_count(), {
+  g10_bt <- cached_analysis("g10_bt", quarter_settings, function() {
     cap <- input$g10_cap
     if (is.null(cap) || !is.finite(cap)) cap <- 0.20
     sch <- input$g10_scheme
@@ -14636,7 +14682,22 @@ output$v8_0050_daily_log <- shiny::renderPlot({
                     setProgress(k / nn, detail = paste0("第 ", k, " / ", nn, " 季"))
                   })
     })
-  },ignoreInit=TRUE)
+  })
+
+  c55_batch_jobs <- list(
+    g10_store = list(run = g10_store, settings = all_window),
+    v5_gall = list(run = v5_gall, settings = diag_window),
+    v22_all_oos = list(run = v22_all_oos, settings = function() NULL),
+    rank_lab_history = list(run = rank_lab_history, settings = score_weight),
+    c55_oos = list(run = c55_oos, settings = function() NULL),
+    v4ts_persist = list(run = v4ts_persist, settings = function() NULL),
+    c55_simulation = list(run = c55_simulation, settings = sim_settings),
+    g10_bt = list(run = g10_bt, settings = quarter_settings)
+  )
+
+  shiny::observeEvent(analysis_version(), {
+    c55_run_all_count(c55_run_all_count() + 1L)
+  }, ignoreInit = TRUE)
 
   # One entry point runs the dashboard's primary research calculations on
   # first load and whenever the cover button is pressed.
@@ -14661,13 +14722,20 @@ output$v8_0050_daily_log <- shiny::renderPlot({
     shiny::withProgress(message="一鍵執行全部分析…",value=0,{
       for(i in seq_along(jobs)){
         c55_run_all_status(paste0("正在執行（",i,"/",length(jobs),"）：",labels[i]))
-        tryCatch(jobs[[i]](),error=function(e){failed<<-c(failed,paste0(labels[i],"：",conditionMessage(e)));NULL})
+        tryCatch({
+          result <- jobs[[i]]()
+          if (is.null(result)) stop("沒有可用結果")
+        }, error = function(e) {
+          reason <- conditionMessage(e)
+          if (!nzchar(reason)) reason <- "資料或設定尚未就緒"
+          failed <<- c(failed, paste0(labels[i], "：", reason))
+        })
         shiny::incProgress(1/length(jobs),detail=labels[i])
       }
     })
     c55_run_all_status(if(length(failed))
       paste0("已完成 ",length(jobs)-length(failed)," / ",length(jobs)," 項；未完成：",paste(failed,collapse="；")) else
-      paste0("全部 ",length(jobs)," 項分析已完成；按此按鈕可重新整理所有結果。"))
+      paste0("全部 ",length(jobs)," 項分析已就緒。變更設定後可再按按鈕套用。"))
   },ignoreInit=TRUE,priority=-100)
 
 
