@@ -2,14 +2,20 @@
 # quarterly backtest so user-selected dates never alter published performance.
 c55_simulate_pair <- function(data, requested_entry, requested_end, capital=1e6,
                               reselect_quarterly=FALSE, initial_source="recommendation", score_provider,
-                              official_provider=NULL, cost=V5_COST) {
+                              official_provider=NULL, cost=V5_COST, locked_signal=NULL) {
   d <- as.data.frame(data); d$date <- as.Date(d$date)
   d$symbol <- as.character(d$symbol)
   d <- d[!is.na(d$date) & is.finite(d$adjusted) & d$adjusted>0,,drop=FALSE]
   calendar <- sort(unique(d$date[d$symbol=="0050"]))
-  entry_signal <- max(calendar[calendar < as.Date(requested_entry)],na.rm=TRUE)
+  entry_signal <- if (is.null(locked_signal)) {
+    max(calendar[calendar < as.Date(requested_entry)], na.rm = TRUE)
+  } else {
+    as.Date(locked_signal)
+  }
   if(!is.finite(entry_signal)) stop("進場日前沒有可用的 0050 交易日。")
-  entry <- min(calendar[calendar > entry_signal],na.rm=TRUE)
+  eligible <- calendar[calendar > entry_signal]
+  if (!length(eligible)) stop("已鎖定配置，等待訊號日之後的首個交易日收盤資料。")
+  entry <- min(eligible)
   end <- max(calendar[calendar <= as.Date(requested_end)],na.rm=TRUE)
   if(!is.finite(entry)||!is.finite(end)||end<entry) stop("模擬期間沒有足夠交易日。")
   days <- calendar[calendar>=entry & calendar<=end]

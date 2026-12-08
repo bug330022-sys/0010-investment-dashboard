@@ -29,7 +29,7 @@ c55_next_available_date <- function(available_dates, after_date) {
 # Each symbol/date/window is keyed and persisted so a site restart or rerun
 # does not repeat thousands of numerical optimizations.
 v5_garch_snapshot <- function(available, rated, cache, window=1000L,
-                              cache_path="data/garch_quarter_cache.rds") {
+                              cache_path="data/garch_quarter_cache.rds", persist=TRUE) {
   d <- as.data.frame(available)
   d$date <- as.Date(d$date)
   d <- d[!is.na(d$date) & d$date <= as.Date(rated) & d$symbol != "0050" &
@@ -84,6 +84,7 @@ v5_garch_snapshot <- function(available, rated, cache, window=1000L,
   if(nrow(fresh)) {
     saved <- rbind(saved[!saved$key%in%fresh$key,,drop=FALSE],fresh)
     cache$cache_data <- saved
+    if (!persist) return(out)
     dir.create(dirname(cache_path),showWarnings=FALSE,recursive=TRUE)
     tmp <- tempfile("garch_quarter_",tmpdir=dirname(cache_path),fileext=".rds")
     saveRDS(saved,tmp,compress="xz")

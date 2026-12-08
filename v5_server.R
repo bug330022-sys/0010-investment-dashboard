@@ -174,10 +174,9 @@
   # 2. GARCH 全體收斂與失敗清單
   # ----------------------------------------------------------
 
-  v5_gall <- shiny::eventReactive(c55_run_all_count(), {
+  v5_gall <- cached_analysis("v5_gall", diag_window, function() {
     d <- as.data.frame(data())
-    win <- input$g10_window
-    if (is.null(win) || !is.finite(win)) win <- 1000
+    win <- diag_window()
     withProgress(message = "GARCH 全體診斷…", value = 0, {
       v5_garch_all(
         d, stock_info$symbol,
@@ -187,7 +186,7 @@
         }
       )
     })
-  }, ignoreInit = TRUE)
+  })
 
   output$v5_gall_summary <- shiny::renderTable({
     g <- v5_gall()
@@ -230,8 +229,7 @@
     x <- d[d$symbol == s & !is.na(d$adjusted) & d$adjusted > 0, , drop = FALSE]
     x <- x[order(x$date), , drop = FALSE]
     shiny::req(nrow(x) > 300)
-    win <- input$g10_window
-    if (is.null(win) || !is.finite(win)) win <- 1000
+    win <- diag_window()
     v5_garch_diag_one(x$adjusted, window = as.integer(win))
   })
 
