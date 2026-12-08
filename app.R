@@ -2898,7 +2898,7 @@ tabPanel(
                       choices=c("歷史績效準備中"="waiting"), selected="waiting", width="100%"),
           textOutput("v9_curve_actual_range"),
           uiOutput("c49_home_curve_view")),
-      tags$details(class = "method-details v25-home-expand c44-chart-details", tags$summary("展開每日報酬波動對照"),
+      div(class = "home-daily-charts",
 div(class = "section-box",
           h2("日對數報酬率｜0010 與 0050"),
           p(class = "page-description", "每日對數報酬沿用同一份連續淨值；可單獨選擇已完成季度或進行中季度。進行中僅顯示最新可得收盤資料，未計尚未發生的平倉成本；不會混入正式季度勝率。"),
@@ -2946,31 +2946,14 @@ div(class = "section-box",
       )
         )
       ),
-      tags$details(class = "method-details v25-home-expand c44-chart-details c44-rank-details", tags$summary("展開成分股近 30 日漲跌排名"),
+      div(class = "home-rank-chart",
 div(class = "section-box",
           h2("近 30 個交易日成分股漲跌幅"),
           div(class = "c44-chart-frame c44-rank-frame", plotOutput("market_30d_return_ranking", height = "700px"))
       )),
       div(class = "section-box",
-          h2("0010 本期持股與權重"),
-          tableOutput("v4_home_table"),
-          tags$details(class = "method-details",
-                       tags$summary("選股門檻（展開查看）"),
-                       tags$ul(
-                         tags$li("有效資料：至少 280 個交易日，不足者剔除。"),
-                         tags$li("風險穩定分：低於 20 分者剔除。"),
-                         tags$li("年化波動度：超過 90% 者剔除。"),
-                         tags$li("最大回撤：低於 −85% 者剔除。"),
-                         tags$li("單日 CVaR 95%：尾端損失超過 6% 者剔除。"),
-                         tags$li("產業分散：單一產業至多選取 3 檔。")
-                       ),
-                       p("以上為原選股模型設定，這次僅恢復顯示，不更改評分或篩選規則。"),
-                       tags$details(tags$summary("50 檔完整篩選結果"), tableOutput("v4_all_table"))),
-          tags$details(class = "method-details",
-                       tags$summary("權重與資金分配（展開查看）"),
-                       tableOutput("v4_home_weight")),
-          p(class = "home-small-note", "本頁的選股名單是目前評分結果，並非歷史各季度當時的名單。")
-      ),
+          h2("0010 持股與權重"),
+          actionButton("home_open_portfolio", "查看今日建議與正式持倉")),
       div(class = "section-box home-data-foot",
           h3("資料資訊"),
           p("交易資料更新至：", textOutput("global_latest_date", inline=TRUE),
@@ -3039,8 +3022,8 @@ tabPanel(
                 p(class = "g10-v13-block-sub", "依資料日期切換季初目標、季初建倉後的自然漂移實際持倉，或每日重算的最新建議；實際權重超過 20% 不會單獨觸發交易。"),
                 selectInput("g10_weight_view", "權重檢視",
                   choices=c("當季季初目標權重"="quarter_target",
-                    "當日實際持倉權重"="actual_holdings",
-                    "當日最新建議權重"="latest_recommendation"),
+                    "今日實際持倉權重"="actual_holdings",
+                    "今日最新建議權重"="latest_recommendation"),
                   selected="latest_recommendation",width="100%"),
                 uiOutput("g10_weight_view_meta"),
                 div(class = "g10-v12-table-wrap", tableOutput("g10_weights")),
@@ -3118,7 +3101,7 @@ tabPanel(
                       span("目前模擬總市值"), uiOutput("g10_v14_track_value"))
                   ),
                   h4(class="g10-v14-title","再平衡時點比較｜上季續抱、本季正式 0010、0050"),
-                  p(class="g10-v14-explain", "三組使用同一當季正式成交日、相同 NT$100 萬起始資金與相同截止日。上季續抱組依上一季持股在成交日前的自然漂移權重起算；本季 0010 採正式季初目標權重。當日最新建議只列為配置差異，不回填成過去持倉。"),
+                  p(class="g10-v14-explain", "三組使用同一當季正式成交日、相同 NT$100 萬起始資金與相同截止日。上季續抱組依上一季持股在成交日前的自然漂移權重起算；本季 0010 採正式季初目標權重。今日最新建議只列為配置差異，不回填成過去持倉。"),
                   uiOutput("g10_rebalance_compare_meta"),
                   div(class="g10-v12-table-wrap",tableOutput("g10_rebalance_compare_table")),
                   div(class="g10-v12-table-wrap",tableOutput("g10_rebalance_weights")),
@@ -6004,6 +5987,10 @@ server <- function(input, output, session) {
   )
 
   # v5：季度策略回測（下一交易日進場）、GARCH 診斷、樣本外評估
+  shiny::observeEvent(input$home_open_portfolio, {
+    shiny::updateTabsetPanel(session, "main_tabs", selected = "0010 組合")
+  })
+
   c55_run_all_count <- shiny::reactiveVal(0L)
   c55_run_all_status <- shiny::reactiveVal("各頁會自動載入所需分析。更改模型設定後，可用此按鈕更新。")
   shiny::observeEvent(input$c55_run_all, {
@@ -7378,7 +7365,7 @@ output$v9_daily_actual_range <- shiny::renderText({
       "｜當季暫估至最新有效收盤日；不含尚未發生的出場費用，不列入正式季度統計" else
       "｜已完成季度；交接日報酬不重複計入")
 })
-output$v7_home_curve <- shiny::renderPlot({
+output$v7_home_curve <- shiny::bindCache(shiny::renderPlot({
   z <- v9_curve_pair()
   shiny::validate(shiny::need(!is.null(z)&&nrow(z)>2,
     paste0("歷史季度回測尚未通過檢查：",v48_error())))
@@ -7393,7 +7380,8 @@ output$v7_home_curve <- shiny::renderPlot({
                   caption="同一條逐季換股淨值：季度選擇只改顯示期間，不重算歷史持股與權重")+
     c40_theme_minimal(base_size=13)+
     ggplot2::theme(legend.position="bottom",panel.grid.minor=ggplot2::element_blank())
-})
+}),
+    analysis_version(), input$c51_curve_scope, "v7_home_curve", cache = "app")
 v8_daily <- shiny::reactive({
   q <- c51_daily_selected(); z <- v48_history()
   if(is.null(q)||is.null(z))return(NULL)
@@ -7436,16 +7424,18 @@ v8_daily_plot <- function(z,col,title) {
     c40_theme_minimal(base_size=11)+
     ggplot2::theme(panel.grid.minor=ggplot2::element_blank())
 }
-output$v8_p10_daily_log <- shiny::renderPlot({
+output$v8_p10_daily_log <- shiny::bindCache(shiny::renderPlot({
   z<-v8_daily();shiny::validate(shiny::need(!is.null(z)&&nrow(z)>0,
        paste0("歷史日報酬未就緒：",v48_error())))
   v8_daily_plot(z,"p10","0010")
-})
-output$v8_0050_daily_log <- shiny::renderPlot({
+}),
+    analysis_version(), input$c51_daily_quarter, "v8_p10_daily_log", cache = "app")
+output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
   z<-v8_daily();shiny::validate(shiny::need(!is.null(z)&&nrow(z)>0,
        paste0("歷史日報酬未就緒：",v48_error())))
   v8_daily_plot(z,"etf","0050")
-})
+}),
+    analysis_version(), input$c51_daily_quarter, "v8_0050_daily_log", cache = "app")
 
   output$v8_market_log_return <- shiny::renderUI({
     d <- selected_market_date()
@@ -8841,7 +8831,7 @@ output$v8_0050_daily_log <- shiny::renderPlot({
   # 近 30 個交易日排名
   # ----------------------------------------------------------
   
-  output$market_30d_return_ranking <- renderPlot({
+  output$market_30d_return_ranking <- shiny::bindCache(renderPlot({
     
     d <- selected_market_date()
     
@@ -8925,7 +8915,8 @@ output$v8_0050_daily_log <- shiny::renderPlot({
         plot.margin = ggplot2::margin(12, 16, 12, 12)
       )
     
-  })
+  }),
+    analysis_version(), selected_market_date(), "market_30d_return_ranking", cache = "app")
   
   
   # ----------------------------------------------------------
@@ -15961,11 +15952,11 @@ output$v8_0050_daily_log <- shiny::renderPlot({
     }
     if(identical(mode,"latest_recommendation")) {
       sel <- live_sel; w <- live_w; view_date <- asof
-      label <- "當日最新建議權重（依當日收盤資料重算，不代表已建倉）"
+      label <- "今日最新建議權重（依最近有效收盤重算，不代表已建倉）"
       is_suggestion <- TRUE
     } else if(is.null(official)) {
       sel<-live_sel;w<-stats::setNames(rep(NA_real_,length(live_w)),names(live_w));view_date<-asof
-      label<-if(identical(mode,"actual_holdings"))"當日實際持倉（正式季度持倉尚未就緒）" else "季初目標權重（正式季度持倉尚未就緒）"
+      label<-if(identical(mode,"actual_holdings"))"今日實際持倉（正式季度持倉尚未就緒）" else "季初目標權重（正式季度持倉尚未就緒）"
       is_suggestion<-FALSE
     } else {
       sel <- official$score[match(names(official$weights),official$score$symbol),,drop=FALSE]
@@ -16063,13 +16054,13 @@ output$v8_0050_daily_log <- shiny::renderPlot({
     allsyms<-unique(c(names(old_w),names(official_w),names(rec_w)))
     weight_table<-data.frame(symbol=allsyms,
       上季實際權重=old_w[allsyms],本季正式目標權重=official_w[allsyms],
-      當日最新建議權重=rec_w[allsyms],stringsAsFactors=FALSE)
-    for(nm in c("上季實際權重","本季正式目標權重","當日最新建議權重"))
+      今日最新建議權重=rec_w[allsyms],stringsAsFactors=FALSE)
+    for(nm in c("上季實際權重","本季正式目標權重","今日最新建議權重"))
       weight_table[[nm]][!is.finite(weight_table[[nm]])]<-0
     weight_table$股票<-get_stock_name(weight_table$symbol)
     weight_table$異動狀態<-ifelse(weight_table$symbol%in%names(official_w)&weight_table$symbol%in%names(old_w),"保留",
       ifelse(weight_table$symbol%in%names(official_w),"新增",ifelse(weight_table$symbol%in%names(old_w),"剔除","僅最新建議")))
-    weight_table<-weight_table[,c("股票","symbol","異動狀態","上季實際權重","本季正式目標權重","當日最新建議權重")]
+    weight_table<-weight_table[,c("股票","symbol","異動狀態","上季實際權重","本季正式目標權重","今日最新建議權重")]
     for(nm in names(weight_table)[4:6])weight_table[[nm]]<-sprintf("%.1f%%",100*weight_table[[nm]])
     rows<-data.frame(組合=c("上季持股續抱","本季正式 0010","同期 0050"),
       起始日期=as.character(reb_date),截止日期=as.character(asof),
@@ -16187,8 +16178,8 @@ output$v8_0050_daily_log <- shiny::renderPlot({
     w <- snap$w
     cap <- as.numeric(input$g10_capital)
     amt <- as.numeric(w[s$symbol]) * cap
-    displayed <- if(identical(snap$mode,"actual_holdings")) "當日實際持倉權重" else
-      if(identical(snap$mode,"quarter_target")) "季初目標權重" else "當日最新建議權重"
+    displayed <- if(identical(snap$mode,"actual_holdings")) "今日實際持倉權重" else
+      if(identical(snap$mode,"quarter_target")) "季初目標權重" else "今日最新建議權重"
     
     out<-data.frame(
       排名 = seq_len(nrow(s)),
