@@ -1,5 +1,5 @@
-/* C41: light palette for the same C40 layout. The dark stylesheet is disabled when this is active. */
-/* 0010 Investment Research / C40 Dark Quant Theme
+/* Fixed light palette for the 0010 Investment Research dashboard. */
+/* 0010 Investment Research / Quant Theme
  * Visual layer only. Load after the original v40 inline CSS.
  * Primary nav remains the existing Shiny #main_tabs, not recreated.
  * Blue = 0010; orange = 0050. Taiwan + red, - green.
@@ -217,7 +217,7 @@ body .g10-v13 .g10-v13-block-num {background:#E1F0F8 !important;color:#2B7C9F !i
 body .g10-v11-track {background:#E5EFF6 !important;}
 body .g10-v11-fill,body .g10-v13 .g10-v11-fill,body .g10-v12 .g10-v11-fill {
   background:linear-gradient(90deg,#4A90C1,var(--c-blue)) !important;}
-/* Charts are rendered by R. Keep outputs on dark panels, avoid filters (which alter red/green). */
+/* Charts are rendered by R. Keep outputs on light panels, avoid filters (which alter red/green). */
 body .shiny-plot-output {max-width:100%;min-width:0;}
 body .tab-content,body .tab-pane {min-width:0;}
 body .dashboard-footer {border-top:1px solid var(--c-border) !important;

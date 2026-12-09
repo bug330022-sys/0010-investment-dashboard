@@ -1,5 +1,5 @@
 # Run the same default calculations as the dashboard after updating prices.
-options(shiny.testmode = TRUE)
+options(shiny.testmode = TRUE, c55.batch_precompute = TRUE)
 app <- source("app.R", encoding = "UTF-8")$value
 shiny::testServer(app, {
   c55_run_all_count(1L)

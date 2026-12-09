@@ -13,16 +13,19 @@
   # 注意：資料變動必須使 key 改變，避免沿用舊績效。
   v52_cached_run <- shiny::bindCache(
     shiny::reactive({
-      d <- as.data.frame(data())
-      pre <- tryCatch(readRDS("data/c55_backtest_precomputed.rds"),error=function(e)NULL)
-      data_md5 <- if(file.exists("data/stock_data.rds"))
-        unname(tools::md5sum("data/stock_data.rds")) else "missing"
+      pre <- quarter_bundle()
+      data_md5 <- stock_snapshot()$file_md5
       membership_md5 <- if(file.exists("data/0050_membership_history.csv"))
         unname(tools::md5sum("data/0050_membership_history.csv")) else "missing"
       if(!is.null(pre)&&identical(pre$schema,"C55.1")&&
          identical(pre$data_md5,data_md5)&&identical(pre$membership_md5,membership_md5)&&
          !is.null(pre$result$quarters)&&nrow(pre$result$quarters)>0)
         return(list(result=pre$result,error=NULL,source="已驗證 C55 預先計算快取"))
+      if (!manual_analysis())
+        return(list(result = NULL,
+          error = "本期季度預算尚未就緒，請確認已更新資料及預算檔。",
+          source = "等待批次預算"))
+      d <- as.data.frame(data())
       tryCatch({
         result <- withProgress(message = "正在建立歷史季度策略每日淨值…", value = 0, {
           v5_backtest_v4(d, hold = 63, n = 10, cap = 0.20,
@@ -33,10 +36,8 @@
         list(result=result,error=NULL,source="網站即時計算")
       },error=function(e)list(result=NULL,error=conditionMessage(e),source="計算失敗"))
     }),
-    digest::digest(data()[,c("date","symbol","adjusted")],algo="xxhash64"),
-    as.integer(c55_run_all_count()),
-    if(exists("c55_membership_epoch",mode="function"))c55_membership_epoch() else 0L,
-    "C55-2026-12-05-quarter-garch-spread-v1",
+    analysis_version(), manual_analysis(),
+    quarter_bundle()$computed_at, "official-quarter-result",
     cache="app"
   )
   v5_bt_error <- shiny::reactive({v52_cached_run()$error})

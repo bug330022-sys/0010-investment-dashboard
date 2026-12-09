@@ -1426,7 +1426,8 @@ if (!file.exists(DATA_FILE)) {
 stock_snapshot <- shiny::reactiveFileReader(60000, NULL, DATA_FILE, function(path) {
   raw <- readRDS(path)
   prepared <- prepare_stock_data(raw)
-  list(data = prepared, version = digest::digest(raw, algo = "xxhash64"))
+  list(data = prepared, version = digest::digest(raw, algo = "xxhash64"),
+    file_md5 = unname(tools::md5sum(path)))
 })
 initial_data <- shiny::isolate(stock_snapshot()$data)
 
@@ -4227,6 +4228,7 @@ read_optional_rds <- function(path) {
     valueFunc = function() if (file.exists(path)) tryCatch(readRDS(path), error = function(e) NULL))
 }
 analysis_bundle <- read_optional_rds(c55_cache_path)
+quarter_bundle <- read_optional_rds("data/c55_backtest_precomputed.rds")
 rolling_bundle <- read_optional_rds("data/c55_rolling_precomputed.rds")
 
 # Frozen five-year appendix snapshot for deployments that omit the separate RDS.
@@ -5962,13 +5964,18 @@ server <- function(input, output, session) {
     if (identical(bundle$version, version)) bundle$results else NULL
   })
   analysis_key <- function(name, settings) digest::digest(list(name, settings))
+  manual_analysis <- function() isTRUE(getOption("c55.batch_precompute")) ||
+    isTRUE(input$c55_run_all > 0L)
   cached_analysis <- function(name, settings, calculate, refresh = function() NULL) {
     result <- shiny::bindCache(shiny::reactive({
       key <- analysis_key(name, settings())
       entry <- precomputed()[[key]]
       if (!is.null(entry)) return(entry)
+      shiny::validate(shiny::need(manual_analysis() || isTRUE(refresh() > 0L),
+        "這組設定的預算結果尚未就緒。可等批次更新，或手動執行。"))
       calculate()
-    }), name, settings(), analysis_version(), cache = "app")
+    }), name, settings(), analysis_version(), manual_analysis(),
+      isTRUE(refresh() > 0L), cache = "app")
     shiny::bindEvent(result, {
       if (c55_run_all_count() > 0L) list(c55_run_all_count(), refresh())
     })
@@ -5992,7 +5999,7 @@ server <- function(input, output, session) {
   })
 
   c55_run_all_count <- shiny::reactiveVal(0L)
-  c55_run_all_status <- shiny::reactiveVal("各頁會自動載入所需分析。更改模型設定後，可用此按鈕更新。")
+  c55_run_all_status <- shiny::reactiveVal("進站直接讀取已完成的分析。更改設定後可手動更新。")
   shiny::observeEvent(input$c55_run_all, {
     c55_run_all_count(c55_run_all_count()+1L)
   },ignoreInit=TRUE)
@@ -6803,7 +6810,7 @@ server <- function(input, output, session) {
   
   # ---- 分數表（若 GARCH 表已存在就一併納入）----
   c55_live_garch_cache <- new.env(parent=emptyenv())
-  v4_tbl <- shiny::bindCache(shiny::reactive({
+  v4_tbl <- cached_analysis("latest_score", function() NULL, function() {
     d <- as.data.frame(data())
     d$date <- as.Date(d$date)
     asof <- max(d$date[is.finite(d$adjusted)&d$adjusted>0],na.rm=TRUE)
@@ -6811,7 +6818,7 @@ server <- function(input, output, session) {
     g <- v5_garch_snapshot(d[d$date<=asof,,drop=FALSE],asof,
       c55_live_garch_cache,cache_path="data/garch_live_cache.rds")
     v4_score_table(d[d$date<=asof,,drop=FALSE],end_date=asof,garch_tbl=g)
-  }), analysis_version(), "latest-0010-score", cache = "app")
+  })
   
   v4_sel <- shiny::reactive({
     t <- v4_tbl()
@@ -16536,6 +16543,7 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
   })
 
   c55_batch_jobs <- list(
+    latest_score = list(run = v4_tbl, settings = function() NULL),
     g10_store = list(run = g10_store, settings = all_window),
     v5_gall = list(run = v5_gall, settings = diag_window),
     v22_all_oos = list(run = v22_all_oos, settings = function() NULL),

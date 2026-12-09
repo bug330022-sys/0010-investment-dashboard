@@ -1,17 +1,9 @@
 /* C42 / R Shiny v40: readability & action affordance corrections.
-   Loaded AFTER C40/C41, works in both themes with existing switch.
+   Loaded after the fixed light palette.
    CSS-only fixes except c42-market scope class in app.R.
    NO input/output ID or calculation changes.
  */
 :root {
-  --c42-action-bg:#2079AF;
-  --c42-action-hover:#176797;
-  --c42-action-focus:#7CD2F8;
-  --c42-secondary-bg:#1B374B;
-  --c42-secondary-text:#E0F2FB;
-  --c42-secondary-border:#5585A6;
-}
-html[data-c41-theme="light"] {
   --c42-action-bg:#18679D;
   --c42-action-hover:#11547F;
   --c42-action-focus:#55AEE0;
@@ -264,8 +256,8 @@ body .v15-validation .v22-kpi-num {
   }
 }
 
-html[data-c41-theme="light"] body .reading-guide strong,
-html[data-c41-theme="light"] body .plot-explanation strong,
-html[data-c41-theme="light"] body .v15-validation .v22-all-note strong {
+body .reading-guide strong,
+body .plot-explanation strong,
+body .v15-validation .v22-all-note strong {
   color:#285777 !important;
 }

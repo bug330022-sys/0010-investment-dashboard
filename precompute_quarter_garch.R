@@ -19,7 +19,8 @@ input_md5<-unname(tools::md5sum(data_path))
 membership_md5<-if(file.exists(membership_path))unname(tools::md5sum(membership_path)) else "missing"
 result<-tryCatch(env$v5_backtest_v4(readRDS(data_path),hold=63,n=10,cap=.20,
   capital=1e6,t1=TRUE,garch_cache_path="data/garch_quarter_cache.rds"),
-  error=function(e){message("C55 季度預先計算未完成，保留舊快取：",conditionMessage(e));NULL})
+  error=function(e) stop("C55 quarterly precompute failed: ", conditionMessage(e)))
+if (is.null(result$quarters) || !nrow(result$quarters)) stop("No completed quarters to publish")
 if(!is.null(result)) {
   payload<-list(schema="C55.1",data_md5=input_md5,membership_md5=membership_md5,
     computed_at=Sys.time(),result=result)
