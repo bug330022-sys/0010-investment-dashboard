@@ -4889,31 +4889,31 @@
       "checksum": "bdec1bc416dcde7efe6e9121bc0b9205"
     },
     "data/c55_analysis_precomputed.rds": {
-      "checksum": "d916a6b3143124e4d79f63b29730abe5"
+      "checksum": "a30688ef6e72cc98716f7cc488287435"
     },
     "data/c55_backtest_precomputed.rds": {
-      "checksum": "13eafba1f54a793dc081a0fda6f33f43"
+      "checksum": "4bfbb0c9f3f545175d477f28ecc57a0c"
     },
     "data/c55_rolling_precomputed.rds": {
-      "checksum": "af96ad116bf725f733d5cc7d448b9439"
+      "checksum": "9f821aa4e167abbd03774e8054c9d823"
     },
     "data/daily_selection_snapshots.csv": {
-      "checksum": "775958c877035de93aaaf7e56cffab04"
+      "checksum": "96e5b888e68c9df4db4e7ca6747373ec"
     },
     "data/data_meta.json": {
-      "checksum": "66be1ab559be6a420df47964594956cb"
+      "checksum": "c131f64e15f426e7d6ddaf062ce16a80"
     },
     "data/garch_live_cache.rds": {
-      "checksum": "3c3c74e322802334f16123bab257bfee"
+      "checksum": "008e02355436275037509caf944e074a"
     },
     "data/garch_quarter_cache.rds": {
-      "checksum": "43e56b0e580e91a3178c65ab8871395c"
+      "checksum": "8d5e5cb704c0ee4adba8db119009840b"
     },
     "data/initial_data.rds": {
       "checksum": "e3daf73caade05278857c6f36ef6fe7e"
     },
     "data/stock_data.rds": {
-      "checksum": "14936732880163e7b5d517110c58de1b"
+      "checksum": "b33bc63b00d0b70120a3575fed5e522b"
     },
     "data/t1_precomputed.rds": {
       "checksum": "bfcec9e7b8c390ce4ab943b79a43aa61"
@@ -4945,8 +4945,17 @@
     "v5_server.R": {
       "checksum": "47d4e0e9a0a9e7cbbab41cbf4ab8afdd"
     },
+    "www/c40_dark_theme.css": {
+      "checksum": "88903922857118b6706baaa3a367fb9d"
+    },
     "www/c41_light_theme.css": {
       "checksum": "f4e7b02e9f21841c25ff909a3d2dded1"
+    },
+    "www/c41_theme_switch.css": {
+      "checksum": "455ed1988f15c47ddc88100fc7e9393e"
+    },
+    "www/c41_theme_switch.js": {
+      "checksum": "8c4d59956bcae9281ef6fbbd3f22496a"
     },
     "www/c42_readability_fix.css": {
       "checksum": "5db4855b1b31403a1fc265242efdb300"
