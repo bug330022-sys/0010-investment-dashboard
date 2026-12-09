@@ -13,6 +13,40 @@
 }
 
 @media (max-width: 767px) {
+  body .c43-home-grid > .c43-home-main > .home-daily-charts {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    order: 2;
+  }
+
+  .home-daily-charts > .section-box {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .home-daily-charts .c47-daily-plot-row {
+    display: block;
+    margin-inline: 0;
+  }
+
+  .home-daily-charts .c47-daily-plot-row > [class*="col-"] {
+    width: 100%;
+    padding-inline: 0;
+  }
+
+  .c44-rank-frame {
+    max-height: clamp(310px, 95vw, 420px);
+    overflow-y: auto !important;
+    scrollbar-width: auto;
+    border: 1px solid #e3edf4;
+    border-radius: 8px;
+  }
+
+  #market_30d_return_ranking {
+    height: 1200px !important;
+  }
+
   .section-box {
     min-width: 0;
     max-width: 100%;
