@@ -4,3 +4,10 @@
 .c53-stats-quarter-control label { font-weight:650; }
 .c53-stats-quarter-control select { min-width:0; width:100%; min-height:43px; font-size:14px; }
 @media(max-width:700px) { .c53-stats-quarter-control { max-width:100%; } }
+
+@media (max-width: 767px) {
+  #price_plot, #cumulative_return_plot {
+    height: clamp(310px, 95vw, 390px) !important;
+    max-width: 100%;
+  }
+}

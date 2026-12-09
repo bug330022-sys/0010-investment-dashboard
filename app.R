@@ -2864,27 +2864,27 @@ tabPanel(
                   div(class = "home-side home-side-0010",
                       h2("0010"), p("自訂十檔投資組合", class = "home-side-subtitle"),
                       div(class = "home-stat", span("策略累積淨報酬"), strong(uiOutput("v7_10_ret", inline = TRUE))),
-                      div(class = "home-stat", span("年化報酬"), strong(uiOutput("v7_10_ann", inline = TRUE))),
+                      conditionalPanel("['all','recent4','recent8'].includes(input.c53_stats_quarter)", class = "home-stat", span("年化報酬"), strong(uiOutput("v7_10_ann", inline = TRUE))),
                       div(class = "home-stat", span("每日最大回撤"), strong(uiOutput("v7_10_mdd", inline = TRUE))),
-                      div(class = "home-stat", span("年化波動"), strong(uiOutput("v7_10_vol", inline = TRUE))),
-                      div(class = "home-stat", span("Sharpe 比率"), strong(uiOutput("v7_10_sharpe", inline = TRUE)))),
+                      conditionalPanel("['all','recent4','recent8'].includes(input.c53_stats_quarter)", class = "home-stat", span("年化波動"), strong(uiOutput("v7_10_vol", inline = TRUE))),
+                      conditionalPanel("['all','recent4','recent8'].includes(input.c53_stats_quarter)", class = "home-stat", span("Sharpe 比率"), strong(uiOutput("v7_10_sharpe", inline = TRUE)))),
                   div(class = "c44-vs-marker", span("VS")),
                   div(class = "home-side home-side-0050",
                       h2("0050"), p("元大台灣50 ETF", class = "home-side-subtitle"),
                       div(class = "home-stat", span("0050 同期累積報酬"), strong(uiOutput("v7_50_ret", inline = TRUE))),
-                      div(class = "home-stat", span("年化報酬"), strong(uiOutput("v7_50_ann", inline = TRUE))),
+                      conditionalPanel("['all','recent4','recent8'].includes(input.c53_stats_quarter)", class = "home-stat", span("年化報酬"), strong(uiOutput("v7_50_ann", inline = TRUE))),
                       div(class = "home-stat", span("每日最大回撤"), strong(uiOutput("v7_50_mdd", inline = TRUE))),
-                      div(class = "home-stat", span("年化波動"), strong(uiOutput("v7_50_vol", inline = TRUE))),
-                      div(class = "home-stat", span("Sharpe 比率"), strong(uiOutput("v7_50_sharpe", inline = TRUE))))
+                      conditionalPanel("['all','recent4','recent8'].includes(input.c53_stats_quarter)", class = "home-stat", span("年化波動"), strong(uiOutput("v7_50_vol", inline = TRUE))),
+                      conditionalPanel("['all','recent4','recent8'].includes(input.c53_stats_quarter)", class = "home-stat", span("Sharpe 比率"), strong(uiOutput("v7_50_sharpe", inline = TRUE))))
               ),
               div(class = "c44-diff-panel",
                   div(class = "c44-diff-title", strong("比較差額"), span("0010 − 0050｜差額與比率差")),
                   div(class = "c44-diff-metrics",
                       div(class = "home-stat", span("超額報酬"), strong(uiOutput("v7_diff_ret", inline = TRUE))),
-                      div(class = "home-stat", span("年化報酬差"), strong(uiOutput("v7_diff_ann", inline = TRUE))),
+                      conditionalPanel("['all','recent4','recent8'].includes(input.c53_stats_quarter)", class = "home-stat", span("年化報酬差"), strong(uiOutput("v7_diff_ann", inline = TRUE))),
                       div(class = "home-stat", span("回撤差"), strong(uiOutput("v7_diff_mdd", inline = TRUE))),
-                      div(class = "home-stat", span("波動差"), strong(uiOutput("v7_diff_vol", inline = TRUE))),
-                      div(class = "home-stat", span("Sharpe 差"), strong(uiOutput("v7_diff_sharpe", inline = TRUE))))
+                      conditionalPanel("['all','recent4','recent8'].includes(input.c53_stats_quarter)", class = "home-stat", span("波動差"), strong(uiOutput("v7_diff_vol", inline = TRUE))),
+                      conditionalPanel("['all','recent4','recent8'].includes(input.c53_stats_quarter)", class = "home-stat", span("Sharpe 差"), strong(uiOutput("v7_diff_sharpe", inline = TRUE))))
               )
           ),
           p(class = "home-small-note", "0010 為季末評分、下一交易日換股的連續每日淨值；0050 同期比較。進行中季度為尚未結算的暫估績效，不計入正式季度勝率。報酬差以百分點（pp）表示。"),
@@ -9461,7 +9461,16 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
   # 所選股票全部合併在同一張圖
   # ----------------------------------------------------------
   
+  market_chart_options <- function(width) {
+    compact <- isTRUE(width < 480)
+    list(compact = compact,
+         dates = if (compact) scale_x_date(n.breaks = 3, date_labels = "%y/%m/%d",
+                                          guide = guide_axis(check.overlap = TRUE)),
+         legend = if (compact) guides(color = guide_legend(ncol = 1)))
+  }
+
   output$price_plot <- renderPlot({
+    layout <- market_chart_options(session$clientData$output_price_plot_width)
     
     symbols <- analysis_symbols()
     
@@ -9550,12 +9559,11 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
         
         axis.text.x =
           element_text(
-            angle = 45,
-            hjust = 1
+            angle = if (layout$compact) 0 else 45,
+            hjust = if (layout$compact) 0.5 else 1
           )
-      )
-    
-  })
+      ) + layout$dates + layout$legend
+  }, execOnResize = TRUE)
   
   
   # ----------------------------------------------------------
@@ -9568,6 +9576,7 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
   })
   
   output$cumulative_return_plot <- renderPlot({
+    layout <- market_chart_options(session$clientData$output_cumulative_return_plot_width)
     symbols <- analysis_symbols()
     x <- analysis_data() %>%
       filter(symbol %in% symbols, is.finite(log_return)) %>%
@@ -9588,8 +9597,9 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
       scale_y_continuous(labels=function(z) paste0(round(z*100,1), "%")) +
       labs(title="期間累積報酬", x="日期", y="累積報酬率", color=NULL) +
       c40_theme_minimal() +
-      theme(plot.title=element_text(hjust=0.5, face="bold"), legend.position="bottom")
-  })
+      theme(plot.title=element_text(hjust=0.5, face="bold"), legend.position="bottom") +
+      layout$dates + layout$legend
+  }, execOnResize = TRUE)
   
   # ----------------------------------------------------------
   # 日對數報酬描述統計
