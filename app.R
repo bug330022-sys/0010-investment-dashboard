@@ -3701,10 +3701,7 @@ tabPanel(
         
         h3("調整後收盤價"),
         
-        div(class = "market-plot-frame", plotOutput(
-          "price_plot",
-          height = "500px"
-        )),
+        uiOutput("market_price_display"),
         
         
         uiOutput(
@@ -6217,8 +6214,8 @@ server <- function(input, output, session) {
     stats <- c55_roll_stats()
     ggplot2::ggplot(stats, ggplot2::aes(期間, 100 * 勝率)) +
       ggplot2::geom_col(fill = "#28798a", width = .6, na.rm = TRUE) +
-      ggplot2::geom_text(ggplot2::aes(label = sprintf("%.1f%%（%d/%d）",
-        100 * 勝率, 跑贏, 完整樣本)), vjust = -.4, na.rm = TRUE) +
+      ggplot2::geom_text(ggplot2::aes(label = sprintf("%.1f%%", 100 * 勝率)),
+        vjust = -.4, na.rm = TRUE) +
       ggplot2::scale_y_continuous(limits = c(0, 110), breaks = seq(0, 100, 25)) +
       ggplot2::labs(x = "持有期間", y = "跑贏 0050 的進場比例（%）") + c40_theme_minimal()
   })
@@ -9470,16 +9467,15 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
          legend = if (compact) guides(color = guide_legend(ncol = 1)))
   }
 
-  output$price_plot <- renderPlot({
-    layout <- market_chart_options(session$clientData$output_price_plot_width)
-    
-    symbols <- analysis_symbols()
+  market_price_chart <- function(compact_width, dataset = analysis_data(),
+                                 symbols = analysis_symbols()) {
+    layout <- market_chart_options(compact_width)
     
     req(
       length(symbols) >= 1
     )
     
-    x <- analysis_data() %>%
+    x <- dataset %>%
       filter(
         symbol %in% symbols,
         is.finite(adjusted)
@@ -9564,6 +9560,9 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
             hjust = if (layout$compact) 0.5 else 1
           )
       ) + layout$dates + layout$legend
+  }
+  output$price_plot <- renderPlot({
+    market_price_chart(session$clientData$output_price_plot_width)
   }, execOnResize = TRUE)
   
   
@@ -9571,16 +9570,34 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
   # 累積報酬（補回舊版 UI 原本缺少的 Server 輸出）
   # ----------------------------------------------------------
   
-  output$cumulative_return_display <- renderUI({
-    req(length(analysis_symbols()) > 0)
+  market_chart_display <- function(id, title) {
+    default_range <- as.Date(c(data_max_date - 365, min(RESEARCH_END_DATE, data_max_date)))
+    default_selection <- identical(analysis_symbols(), "0050") &&
+      identical(as.numeric(analysis_range()), as.numeric(default_range))
+    figures <- if (default_selection) precomputed()[[analysis_key("market_figures", NULL)]]
+    formats <- figures[[id]]
+    if (is.null(formats)) {
+      return(div(class = "market-plot-frame", plotOutput(id, height = "500px")))
+    }
+    uri <- function(bytes) paste0("data:image/png;base64,", jsonlite::base64_enc(bytes))
     div(class = "market-plot-frame",
-        plotOutput("cumulative_return_plot", height = "500px"))
+        tags$picture(
+          tags$source(media = "(max-width: 767px)", srcset = uri(formats$mobile)),
+          tags$img(src = uri(formats$desktop), alt = title)))
+  }
+
+  output$market_price_display <- renderUI({
+    market_chart_display("price_plot", "0050 調整後收盤價走勢")
+  })
+
+  output$cumulative_return_display <- renderUI({
+    market_chart_display("cumulative_return_plot", "0050 期間累積報酬走勢")
   })
   
-  output$cumulative_return_plot <- renderPlot({
-    layout <- market_chart_options(session$clientData$output_cumulative_return_plot_width)
-    symbols <- analysis_symbols()
-    x <- analysis_data() %>%
+  market_return_chart <- function(compact_width, dataset = analysis_data(),
+                                  symbols = analysis_symbols()) {
+    layout <- market_chart_options(compact_width)
+    x <- dataset %>%
       filter(symbol %in% symbols, is.finite(log_return)) %>%
       group_by(symbol) %>%
       arrange(date, .by_group = TRUE) %>%
@@ -9601,6 +9618,9 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
       c40_theme_minimal() +
       theme(plot.title=element_text(hjust=0.5, face="bold"), legend.position="bottom") +
       layout$dates + layout$legend
+  }
+  output$cumulative_return_plot <- renderPlot({
+    market_return_chart(session$clientData$output_cumulative_return_plot_width)
   }, execOnResize = TRUE)
   
   # ----------------------------------------------------------
