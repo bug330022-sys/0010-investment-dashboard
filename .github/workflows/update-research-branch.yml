@@ -1,0 +1,86 @@
+name: Update 0010 Research Branch
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/update-research-branch.yml"]
+  schedule:
+    # 20:40 Taiwan time (UTC+8)
+    - cron: "40 12 * * *"
+
+permissions:
+  contents: write
+
+env:
+  TARGET_BRANCH: research-c55
+
+concurrency:
+  group: update-0010-research-branch
+  cancel-in-progress: false
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout deployment branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET_BRANCH }}
+          persist-credentials: true
+
+      - name: Setup R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: 'release'
+          use-public-rspm: true
+
+      - name: Install R dependencies
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          cache-version: 1
+          packages: |
+            any::dplyr
+            any::purrr
+            any::stringr
+            any::readr
+            any::tidyquant
+            any::lubridate
+            any::tidyr
+            any::httr2
+            any::jsonlite
+            any::shiny
+            any::ggplot2
+            any::digest
+
+      - name: Update stock data
+        run: Rscript update_data.R
+
+      - name: Precompute C55 point-in-time selections and quarterly GARCH
+        run: Rscript precompute_quarter_garch.R
+
+      - name: Precompute dashboard analysis defaults
+        run: Rscript precompute_analysis.R
+
+      - name: Precompute rolling entry comparison
+        run: Rscript precompute_rolling.R
+
+      - name: Refresh deployment file inventory
+        run: Rscript refresh_manifest.R
+
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- data/stock_data.rds data/data_meta.json dashboard/data/stock_data.csv \
+            data/daily_selection_snapshots.csv data/garch_live_cache.rds data/garch_quarter_cache.rds \
+            data/c55_backtest_precomputed.rds data/c55_analysis_precomputed.rds \
+            data/c55_rolling_precomputed.rds manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "data: refresh 0010 research results"
+            git push origin "HEAD:refs/heads/${TARGET_BRANCH}"
+          else
+            echo "No stock data or research cache changes."
+          fi
