@@ -2811,6 +2811,7 @@ ui <- fluidPage(
     tags$link(rel = "stylesheet", type = "text/css", href = "c51_quarter_picker.css"),
     # C53: independent quarter dropdown for top comparisons; both charts start at latest quarter.
     tags$link(rel = "stylesheet", type = "text/css", href = "c53_independent_quarters.css"),
+    tags$link(rel = "stylesheet", type = "text/css", href = "quarter_turnover.css"),
     # When a collapsed Shiny chart is opened, ask Shiny to recalculate its plot width.
     tags$script(HTML("(function(){ function refresh(){ window.dispatchEvent(new Event('resize')); } document.addEventListener('toggle', function(e){ if (e.target && e.target.matches('details.c44-chart-details') && e.target.open) { setTimeout(refresh,70); setTimeout(refresh,280); } }, true); if (window.jQuery) { window.jQuery(document).on('shown.bs.tab', function(){setTimeout(refresh,100);}); } })();"))
   ),
@@ -3051,13 +3052,14 @@ tabPanel(
                     span(class = "when-closed", "展開查看 ▾"),
                     span(class = "when-open", "收合內容 ▴"))
                 ),
-                div(class = "g10-v10-expand-body",
+                div(class = "g10-v10-expand-body quarter-turnover",
                   h3("正式回測｜季度換手與交易成本"),
                   p(class="g10-v10-subtle", "首次建倉獨立列示。季度目標權重單邊換手率＝0.5×Σ|新目標權重－調整前自然漂移權重|；成交金額換手率＝該日買進與賣出總額／交易前投資組合淨值。每日股價造成的權重漂移不列為交易。"),
                   uiOutput("g10_quarter_turnover_summary"),
-                  div(class="g10-v12-table-wrap",tableOutput("g10_quarter_turnover_table")),
+                  div(class="g10-v12-table-wrap quarter-turnover-desktop",tableOutput("g10_quarter_turnover_table")),
+                  div(class="quarter-turnover-mobile", uiOutput("g10_quarter_turnover_mobile")),
                   h3("本期換股摘要"),
-                  fluidRow(
+                  fluidRow(class = "quarter-turnover-summary",
                     column(3, div(class = "info-card",
                       div(class = "info-card-title", "本次新納入"),
                       h3(class = "info-card-value", textOutput("g10_n_new", inline = TRUE)))),
@@ -3072,7 +3074,7 @@ tabPanel(
                       h3(class = "info-card-value", textOutput("g10_turnover_est", inline = TRUE))))
                   ),
                   h3("交易成本試算"),
-                  tableOutput("g10_cost"),
+                  div(class = "quarter-turnover-cost", tableOutput("g10_cost")),
                   p(class = "g10-v10-subtle",
                     "手續費 0.1425%（每筆最低 20 元）、證交稅 0.3%（僅賣出）、滑價 0.1%（既有假設）。"),
                   h3("下一次再平衡"),
@@ -16161,7 +16163,7 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
       "。累積毛報酬 ",sprintf("%+.2f%%",r$stats$gross_cum*100),
       "；累積淨報酬（含季度及首次建倉成本） ",sprintf("%+.2f%%",r$stats$cum*100),"。"))
   })
-  output$g10_quarter_turnover_table <- shiny::renderTable({
+  quarter_turnover_rows <- shiny::reactive({
     r<-v5_bt();shiny::req(!is.null(r),nrow(r$quarters)>0)
     q<-utils::tail(r$quarters,12L)
     data.frame(報酬所屬持有季=paste0(format(as.Date(q$成交日),"%Y")," Q",
@@ -16177,7 +16179,27 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
       交易成本=formatC(round(q$成本合計),format="d",big.mark=","),
       毛報酬=sprintf("%+.2f%%",q$毛報酬*100),淨報酬=sprintf("%+.2f%%",q$淨報酬*100),
       check.names=FALSE,stringsAsFactors=FALSE)
+  })
+  output$g10_quarter_turnover_table <- shiny::renderTable({
+    quarter_turnover_rows()
   },striped=TRUE,bordered=TRUE,hover=TRUE)
+
+  output$g10_quarter_turnover_mobile <- shiny::renderUI({
+    rows <- quarter_turnover_rows()
+    lapply(rev(seq_len(nrow(rows))), function(i) {
+      row <- rows[i, , drop = FALSE]
+      fields <- setdiff(names(row), "報酬所屬持有季")
+      tags$details(class = "quarter-turnover-card",
+        tags$summary(tags$strong(row$報酬所屬持有季),
+                     tags$span(paste("淨報酬", row$淨報酬))),
+        tags$dl(lapply(fields, function(field) {
+          value <- row[[field]]
+          tags$div(tags$dt(field),
+                   tags$dd(if (is.na(value) || !nzchar(value)) "—" else value))
+        }))
+      )
+    })
+  })
   
   output$g10_weights <- shiny::renderTable({
     snap <- c55_weight_snapshot()

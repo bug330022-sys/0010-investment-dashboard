@@ -1,0 +1,89 @@
+.quarter-turnover-mobile {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .g10-v13 details.g10-v13-expand .quarter-turnover {
+    padding: 14px 12px 18px;
+  }
+
+  .quarter-turnover .quarter-turnover-desktop {
+    display: none;
+  }
+
+  .quarter-turnover-mobile {
+    display: block;
+  }
+
+  .quarter-turnover-card {
+    margin: 8px 0;
+    border: 1px solid #d4e2ee;
+    border-radius: 8px;
+  }
+
+  .quarter-turnover-card > summary {
+    padding: 12px;
+    cursor: pointer;
+  }
+
+  .quarter-turnover-card > summary span {
+    margin-inline-start: 10px;
+  }
+
+  .quarter-turnover-card dl {
+    margin: 0;
+    padding: 0 12px 6px;
+  }
+
+  .quarter-turnover-card dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    padding: 7px 0;
+    border-top: 1px solid #e3edf4;
+    overflow-wrap: anywhere;
+  }
+
+  .quarter-turnover-card dd {
+    margin: 0;
+  }
+
+  .quarter-turnover-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+  }
+
+  .quarter-turnover-summary::before,
+  .quarter-turnover-summary::after {
+    display: none;
+  }
+
+  .quarter-turnover-summary > div {
+    width: auto;
+    padding: 0;
+    min-width: 0;
+  }
+
+  .quarter-turnover-summary .info-card {
+    height: 100%;
+    min-height: 0;
+    padding: 10px;
+    margin: 0;
+  }
+
+  .quarter-turnover-summary .info-card-value {
+    font-size: 1.35rem;
+  }
+
+  .quarter-turnover-cost .table {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .quarter-turnover-cost .table th:last-child,
+  .quarter-turnover-cost .table td:last-child {
+    text-align: right;
+  }
+}

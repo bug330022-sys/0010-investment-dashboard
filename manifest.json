@@ -4880,7 +4880,7 @@
   },
   "files": {
     "app.R": {
-      "checksum": "1ae5e32e5533fe617e3e1fbd4d1061cc"
+      "checksum": "0fd0d4bb06bb2cb9c8f598e182b09649"
     },
     "c55_daily_snapshot.R": {
       "checksum": "14cfa459ba729b30f377e3ffa25118e1"
@@ -4980,6 +4980,9 @@
     },
     "www/c53_independent_quarters.css": {
       "checksum": "75d7f75da8bffcd4b6bc8bcebcf0a61b"
+    },
+    "www/quarter_turnover.css": {
+      "checksum": "975e4a1060482e9338113ae39c2fc9b8"
     }
   },
   "users": null
