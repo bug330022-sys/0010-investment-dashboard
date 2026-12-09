@@ -6,8 +6,15 @@
 @media(max-width:700px) { .c53-stats-quarter-control { max-width:100%; } }
 
 @media (max-width: 767px) {
-  #price_plot, #cumulative_return_plot {
-    height: clamp(310px, 95vw, 390px) !important;
-    max-width: 100%;
+  .market-plot-frame {
+    width: 100%;
+    min-width: 0;
+    container-type: inline-size;
+  }
+
+  .market-plot-frame > .shiny-plot-output {
+    width: 100%;
+    height: clamp(290px, 90vw, 460px) !important;
+    height: clamp(290px, 112cqw, 460px) !important;
   }
 }

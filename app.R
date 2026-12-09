@@ -3701,10 +3701,10 @@ tabPanel(
         
         h3("調整後收盤價"),
         
-        plotOutput(
+        div(class = "market-plot-frame", plotOutput(
           "price_plot",
           height = "500px"
-        ),
+        )),
         
         
         uiOutput(
@@ -9464,7 +9464,8 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
   market_chart_options <- function(width) {
     compact <- isTRUE(width < 480)
     list(compact = compact,
-         dates = if (compact) scale_x_date(n.breaks = 3, date_labels = "%y/%m/%d",
+         dates = if (compact) scale_x_date(breaks = scales::breaks_pretty(n = 3),
+                                          date_labels = "%m/%d/%y",
                                           guide = guide_axis(check.overlap = TRUE)),
          legend = if (compact) guides(color = guide_legend(ncol = 1)))
   }
@@ -9572,7 +9573,8 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
   
   output$cumulative_return_display <- renderUI({
     req(length(analysis_symbols()) > 0)
-    plotOutput("cumulative_return_plot", height = "500px")
+    div(class = "market-plot-frame",
+        plotOutput("cumulative_return_plot", height = "500px"))
   })
   
   output$cumulative_return_plot <- renderPlot({
