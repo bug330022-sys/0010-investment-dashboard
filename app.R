@@ -2811,6 +2811,7 @@ ui <- fluidPage(
       )
     ),
     tags$link(id = "c41-light-css", rel = "stylesheet", type = "text/css", href = "c41_light_theme.css", media = "all"),
+    tags$script(src = "sidebar_toggle.js", defer = NA),
     # C42 final override: responsive metrics and clear action buttons in both themes.
     tags$link(rel = "stylesheet", type = "text/css", href = "c42_readability_fix.css"),
     tags$link(rel = "stylesheet", type = "text/css", href = "c43_home_layout.css"),

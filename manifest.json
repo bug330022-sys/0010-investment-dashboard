@@ -4880,7 +4880,7 @@
   },
   "files": {
     "app.R": {
-      "checksum": "bd37d6a1dd1ec13f73f85b7520e37e7d"
+      "checksum": "7c0174ced6820ff7d992a94ef18ce87f"
     },
     "c55_daily_snapshot.R": {
       "checksum": "14cfa459ba729b30f377e3ffa25118e1"
@@ -4889,7 +4889,7 @@
       "checksum": "bdec1bc416dcde7efe6e9121bc0b9205"
     },
     "data/c55_analysis_precomputed.rds": {
-      "checksum": "f2ab58b9ee07756f305e64f24aa46b62"
+      "checksum": "a93d25a427fb499b72082a33acb050e1"
     },
     "data/c55_backtest_precomputed.rds": {
       "checksum": "4bfbb0c9f3f545175d477f28ecc57a0c"
@@ -4949,7 +4949,7 @@
       "checksum": "88903922857118b6706baaa3a367fb9d"
     },
     "www/c41_light_theme.css": {
-      "checksum": "f4e7b02e9f21841c25ff909a3d2dded1"
+      "checksum": "6a7ae67631436fa38a9b1b28b0e4670d"
     },
     "www/c41_theme_switch.css": {
       "checksum": "455ed1988f15c47ddc88100fc7e9393e"
@@ -4983,6 +4983,9 @@
     },
     "www/quarter_turnover.css": {
       "checksum": "975e4a1060482e9338113ae39c2fc9b8"
+    },
+    "www/sidebar_toggle.js": {
+      "checksum": "6ad0073a78f1d9f70ccff4382d31da6b"
     }
   },
   "users": null
