@@ -4880,7 +4880,7 @@
   },
   "files": {
     "app.R": {
-      "checksum": "1cf96b3eebe3b94ae44c340a2a727155"
+      "checksum": "bd37d6a1dd1ec13f73f85b7520e37e7d"
     },
     "c55_daily_snapshot.R": {
       "checksum": "14cfa459ba729b30f377e3ffa25118e1"
@@ -4889,7 +4889,7 @@
       "checksum": "bdec1bc416dcde7efe6e9121bc0b9205"
     },
     "data/c55_analysis_precomputed.rds": {
-      "checksum": "73a89f8579f022a521df5614d2b11112"
+      "checksum": "f2ab58b9ee07756f305e64f24aa46b62"
     },
     "data/c55_backtest_precomputed.rds": {
       "checksum": "4bfbb0c9f3f545175d477f28ecc57a0c"

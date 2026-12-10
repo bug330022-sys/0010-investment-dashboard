@@ -1606,6 +1606,22 @@ ui <- fluidPage(
   lang = "zh-Hant",
   
   tags$head(
+    tags$script(HTML("
+      (function () {
+        // Phones use the same study layout as a 980px desktop window.
+        if (!window.matchMedia('(pointer: coarse)').matches ||
+            Math.min(screen.width, screen.height) >= 780) return;
+        function useDesktopLayout() {
+          var viewport = document.querySelector('meta[name=viewport]');
+          if (!viewport) return false;
+          viewport.setAttribute('content', 'width=980');
+          return true;
+        }
+        if (!useDesktopLayout()) {
+          document.addEventListener('DOMContentLoaded', useDesktopLayout, { once: true });
+        }
+      })();
+    ")),
     
     tags$style(
       
