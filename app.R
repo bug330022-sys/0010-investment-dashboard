@@ -4192,39 +4192,6 @@ h3(class = "v15-more-title", "完整統計資料"),
             "預測誤差與殘差檢定回答的是不同問題。誤差較小不等於差異具有統計顯著性；檢定未發現異常也不代表預測一定準確。")
             )
           )
-),
-tabPanel("個人模擬投資",
-  div(class="section-box v25-main-lead",
-    h2("0010 個人模擬投資"),
-    p("使用指定日期以前已知的選股資訊，在下一個可成交交易日以理論調整後價格建倉；此模擬獨立於正式季度回測，不會改寫策略績效。"),
-    fluidRow(
-      column(3,numericInput("c55_sim_capital","初始投入金額（NT$）",value=1000000,min=10000,step=10000)),
-      column(3,dateInput("c55_sim_entry","希望進場日期",value=data_max_date,format="yyyy-mm-dd",language="zh-TW")),
-      column(3,selectInput("c55_sim_source","進場配置",choices=c("進場前最新建議配置"="recommendation","當季正式持倉配置"="official"),selected="recommendation")),
-      column(3,selectInput("c55_sim_rebalance","買入後方式",choices=c("持續持有"="hold","每季重新選股及配置"="quarterly"),selected="hold"))
-    ),
-    fluidRow(
-      column(4,dateInput("c55_sim_end","模擬結束日期",value=data_max_date,format="yyyy-mm-dd",language="zh-TW")),
-      column(4, actionButton("c55_sim_run", "執行模擬", class = "btn-primary"),
-        p("更改設定後按「執行模擬」。")),
-      column(4,uiOutput("c55_sim_meta"))
-    ),
-    h3("保存配置與追蹤"),
-    fluidRow(
-      column(4, downloadButton("c55_save_plan", "下載配置 CSV")),
-      column(4, uiOutput("c55_plan_upload"), actionButton("c55_plan_clear", "清除配置檔")),
-      column(4, downloadButton("c55_save_sim_results", "下載績效 CSV"),
-        tags$details(tags$summary("怎麼保存？"),
-          p("先下載配置並留存。之後上傳同一份檔案，網站會用原權重追蹤到最新收盤，再下載績效即可。")))
-    ),
-    uiOutput("c55_plan_status"),
-    uiOutput("c55_plan_tracking"),
-    h3("0010 與 0050 資產淨值"),
-    tableOutput("c55_sim_summary"),
-    plotOutput("c55_sim_plot", height = "320px"),
-    p(class = "page-description", "使用調整後收盤價與交易成本假設。每日淨值、持倉與成本可下載 CSV。")
-
-  )
 )
     )
   ),
@@ -6080,117 +6047,6 @@ server <- function(input, output, session) {
     },error=function(e)c55_membership_status(paste0("匯入失敗：",conditionMessage(e))))
   },ignoreInit=TRUE)
 
-  sim_settings <- function() list(
-    entry = if (is.null(input$c55_sim_entry)) data_max_date else as.Date(input$c55_sim_entry),
-    end = if (is.null(input$c55_sim_end)) data_max_date else as.Date(input$c55_sim_end),
-    capital = if (is.null(input$c55_sim_capital)) 1e6 else as.numeric(input$c55_sim_capital),
-    source = if (is.null(input$c55_sim_source)) "recommendation" else input$c55_sim_source,
-    rebalance = if (is.null(input$c55_sim_rebalance)) "hold" else input$c55_sim_rebalance
-  )
-  c55_simulation_default <- cached_analysis("c55_simulation", sim_settings, function() {
-    settings <- sim_settings()
-    dsim<-as.data.frame(data());dsim$date<-as.Date(dsim$date);dsim$symbol<-as.character(dsim$symbol)
-    capital <- settings$capital
-    shiny::validate(shiny::need(is.finite(capital)&&capital>0,"請輸入有效的投入金額。"))
-    sim_cache<-new.env(parent=emptyenv())
-    score_provider<-function(signal_date,kind="recommendation") {
-      signal_date<-as.Date(signal_date)
-      # Official quarterly mode rates only at the quarter-end before entry;
-      # recommendation mode uses the latest information available at the signal date.
-      score_date<-signal_date
-      if(identical(kind,"official")) {
-        cal<-sort(unique(dsim$date[dsim$symbol=="0050"]))
-        qend_dates<-cal[v5_quarter_ends(cal)]
-        prior_qend<-qend_dates[qend_dates<=signal_date]
-        if(length(prior_qend))score_date<-max(prior_qend)
-      }
-      available<-dsim[dsim$date<=score_date & dsim$symbol!="0050",,drop=FALSE]
-      gt<-v5_garch_snapshot(available,score_date,sim_cache,cache_path="data/garch_quarter_cache.rds")
-      sc<-v4_score_table(available,end_date=score_date,garch_tbl=gt)
-      picked<-if(is.null(sc))NULL else v4_pick(sc,10,max_industry=3)
-      if(is.null(picked)||nrow(picked)!=10L)stop(paste0("",score_date," 依當時資料不足以選出 10 檔。"))
-      v4_weights(picked,scheme="inv_vol",cap=.20)
-    }
-    c55_simulate_pair(dsim, settings$entry, settings$end, capital,
-      reselect_quarterly = identical(settings$rebalance, "quarterly"),
-      initial_source = settings$source, score_provider = score_provider)
-  }, refresh = function() input$c55_sim_run)
-  output$c55_save_plan <- shiny::downloadHandler(
-    filename = function() paste0("0010-配置-", latest_date(), ".csv"),
-    content = function(file) {
-      prices <- data()
-      valid <- prices$symbol == "0050" & is.finite(prices$adjusted) & prices$adjusted > 0
-      signal <- max(prices$date[valid], na.rm = TRUE)
-      weights <- v4_w()
-      capital <- sim_settings()$capital
-      shiny::req(is.finite(signal), length(weights) == 10L,
-        all(is.finite(weights) & weights > 0), is.finite(capital), capital > 0)
-      plan <- data.frame(version = "0010-plan-v1", signal_date = signal,
-        capital = capital, symbol = names(weights), weight = unname(weights))
-      utils::write.csv(plan, file, row.names = FALSE, fileEncoding = "UTF-8")
-    }
-  )
-  c55_plan_upload_id <- shiny::reactive(paste0("c55_load_plan_", if (is.null(input$c55_plan_clear)) 0L else input$c55_plan_clear))
-  output$c55_plan_upload <- shiny::renderUI({
-    fileInput(c55_plan_upload_id(), "上傳已保存的配置 CSV", accept = ".csv")
-  })
-  c55_saved_plan <- shiny::reactive({
-    upload <- input[[c55_plan_upload_id()]]
-    if (is.null(upload)) return(NULL)
-    if (upload$size > 32768) stop("配置檔案超過容量上限。")
-    plan <- utils::read.csv(upload$datapath, colClasses = "character",
-      fileEncoding = "UTF-8")
-    columns <- c("version", "signal_date", "capital", "symbol", "weight")
-    if (!all(columns %in% names(plan)) || nrow(plan) != 10L ||
-        !identical(unique(plan$version), "0010-plan-v1")) stop("請上傳網站下載的 0010 配置 CSV。")
-    signal <- as.Date(unique(plan$signal_date), format = "%Y-%m-%d")
-    capital <- suppressWarnings(as.numeric(unique(plan$capital)))
-    weight <- suppressWarnings(as.numeric(plan$weight))
-    if (length(signal) != 1L || is.na(signal) || signal > latest_date() ||
-        length(capital) != 1L || !is.finite(capital) || capital <= 0 ||
-        anyNA(plan$symbol) || anyDuplicated(plan$symbol) ||
-        any(!grepl("^[0-9]{4}$", plan$symbol)) || any(plan$symbol == "0050") ||
-        any(!is.finite(weight) | weight <= 0) || abs(sum(weight) - 1) > 1e-6)
-      stop("配置日期、資金、代碼或權重無效。")
-    list(signal = signal, capital = capital, weights = stats::setNames(weight, plan$symbol))
-  })
-  output$c55_plan_status <- shiny::renderUI({
-    plan <- tryCatch(c55_saved_plan(), error = identity)
-    if (inherits(plan, "error")) return(div(class = "warning-note", conditionMessage(plan)))
-    if (is.null(plan)) return(NULL)
-    div(class = "time-info", paste0("已載入 ", plan$signal, " 的配置，初始資金 NT$",
-      format(plan$capital, big.mark = ","), "。使用檔案中的資金與權重持續持有。"))
-  })
-  output$c55_plan_tracking <- shiny::renderUI({
-    plan <- tryCatch(c55_saved_plan(), error = function(e) NULL)
-    if (is.null(plan)) return(NULL)
-    tagList(
-      checkboxInput("c55_plan_latest", "追蹤到最新收盤", value = TRUE),
-      actionButton("c55_plan_update", "更新至最新收盤")
-    )
-  })
-  shiny::observeEvent(input$c55_plan_update, {
-    shiny::updateCheckboxInput(session, "c55_plan_latest", value = TRUE)
-  })
-  c55_simulation <- shiny::reactive({
-    plan <- c55_saved_plan()
-    if (is.null(plan)) return(c55_simulation_default())
-    prices <- data()
-    available <- prices$symbol == "0050" & is.finite(prices$adjusted) & prices$adjusted > 0
-    end <- if (identical(input$c55_plan_latest, FALSE)) sim_settings()$end else
-      max(prices$date[available], na.rm = TRUE)
-    c55_simulate_pair(prices, plan$signal, end, plan$capital,
-      score_provider = function(...) plan$weights, locked_signal = plan$signal)
-  })
-  output$c55_save_sim_results <- shiny::downloadHandler(
-    filename = function() paste0("0010-績效-", c55_simulation()$end_date, ".csv"),
-    content = function(file) {
-      result <- c55_simulation()
-      utils::write.csv(cbind(signal_date = result$entry_signal,
-        entry_date = result$entry_date, initial_capital = result$capital,
-        max_drawdown = result$max_drawdown, result$curve), file, row.names = FALSE, fileEncoding = "UTF-8")
-    }
-  )
   c55_roll_bundle <- shiny::reactive({
     bundle <- rolling_bundle()
     if (!is.null(bundle) && nrow(bundle$rows) > 0 &&
@@ -6338,31 +6194,6 @@ server <- function(input, output, session) {
     content = function(file) utils::write.csv(c55_rolling(), file,
       row.names = FALSE, fileEncoding = "UTF-8")
   )
-  output$c55_sim_meta<-shiny::renderUI({
-    if(c55_run_all_count()==0L)return(NULL)
-    z<-tryCatch(c55_simulation(),error=function(e)e)
-    if(inherits(z,"error"))return(shiny::div(class="warning-note",conditionMessage(z)))
-    shiny::div(class="time-info",paste0("訊號截止 ",z$entry_signal,"；下一可成交日 ",z$entry_date,"；模擬至 ",z$end_date,"。調倉交易成本合計 NT$",formatC(round(z$total_cost),format="d",big.mark=","),"。"))
-  })
-  output$c55_sim_summary <- shiny::renderTable({
-    result <- c55_simulation()
-    last <- tail(result$curve, 1L)
-    data.frame(
-      "0010 累積報酬" = sprintf("%+.2f%%", last$cumulative_return * 100),
-      "0050 累積報酬" = sprintf("%+.2f%%", last$benchmark_return * 100),
-      "超額報酬" = sprintf("%+.2f 百分點", last$excess_return * 100),
-      check.names = FALSE
-    )
-  }, striped = TRUE)
-  output$c55_sim_plot<-shiny::renderPlot({
-    z<-c55_simulation();shiny::req(!is.null(z));x<-z$curve
-    long<-rbind(data.frame(date=x$date,value=x$portfolio_nav,label="0010"),
-      data.frame(date=x$date,value=x$benchmark_nav,label="0050"))
-    ggplot2::ggplot(long,ggplot2::aes(date,value,color=label))+ggplot2::geom_line(linewidth=.8)+
-      ggplot2::labs(x=NULL,y="模擬資產淨值（NT$）",color=NULL)+c40_theme_minimal()
-  })
-
-
   # v25：季度回測執行後，依已完成且實際回測使用的評分日期提供季別選單。
   observeEvent(v5_bt(), {
     z <- v5_bt()
@@ -16746,7 +16577,6 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
     rank_lab_history = list(run = rank_lab_history, settings = function() NULL),
     c55_oos = list(run = c55_oos, settings = function() NULL),
     v4ts_persist = list(run = v4ts_persist, settings = function() NULL),
-    c55_simulation = list(run = c55_simulation_default, settings = sim_settings),
     g10_bt = list(run = g10_bt, settings = quarter_settings)
   )
 
@@ -16761,7 +16591,7 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
     if(token<1L)return()
     labels<-c("季度策略回測","全體GARCH估計","全體收斂檢查",
       "單日與63日樣本外比較","選股權重歷史比較","2022時間切分驗證",
-      "動能持續性","個人模擬投資","既有季度比較")
+      "動能持續性","既有季度比較")
     jobs<-list(
       function()v5_bt(),
       function()g10_store(),
@@ -16770,7 +16600,6 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
       function()rank_lab_history(),
       function()c55_oos(),
       function()v4ts_persist(),
-      function()c55_simulation(),
       function()g10_bt()
     )
     failed<-character()
