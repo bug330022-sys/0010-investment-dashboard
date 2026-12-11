@@ -130,6 +130,11 @@ v4_score_table <- function(df, end_date = NULL, garch_tbl = NULL, prev = NULL,
   ratio_v <- rep(NA_real_, nrow(raw))
   if (!is.null(garch_tbl) && nrow(garch_tbl)) {
     ratio_v <- garch_tbl$ratio[match(raw$symbol, garch_tbl$symbol)]
+    if ("status" %in% names(garch_tbl)) {
+      status <- garch_tbl$status[match(raw$symbol, garch_tbl$symbol)]
+      ratio_v[is.na(status) | status != "估計成功"] <- NA_real_
+    }
+    ratio_v[!is.finite(ratio_v) | ratio_v <= 0] <- NA_real_
     g <- v4_pct(ratio_v, FALSE)
     g[!is.finite(g)] <- 50
     pg <- g
@@ -158,7 +163,7 @@ v4_score_table <- function(df, end_date = NULL, garch_tbl = NULL, prev = NULL,
                      cvar <= screen$hard_cvar)
   out$reason <- with(out,
     ifelse(!is.finite(mom_score) | !is.finite(risk_score), "分數不足",
-    ifelse(risk_score < screen$risk_floor, "風險分過低（相對後 20%）",
+    ifelse(risk_score < screen$risk_floor, "風險穩定分低於門檻",
     ifelse(vol > screen$hard_vol, "波動極端",
     ifelse(mdd < screen$hard_mdd, "回撤極端",
     ifelse(cvar > screen$hard_cvar, "尾端風險極端", "通過"))))))
@@ -194,7 +199,7 @@ v4_pick <- function(tbl, n = 10, max_industry = V4_SCREEN$max_industry) {
   t <- tbl[tbl$pass, , drop = FALSE]
   t <- t[is.finite(t$p10_smooth), , drop = FALSE]
   t <- t[order(-t$p10_smooth), , drop = FALSE]
-  if (!"industry" %in% names(t) || nrow(t) <= n) return(utils::head(t, n))
+  if (!"industry" %in% names(t)) return(utils::head(t, n))
 
   keep <- integer(0)
   cnt <- list()

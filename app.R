@@ -2955,7 +2955,7 @@ div(class = "section-box",
                   div(class = "info-card-title", "50 檔漲跌家數"),
                   h3(class = "info-card-value", textOutput("market_breadth", inline = TRUE)))
           ),
-          tags$details(class = "method-details",
+          tags$details(class = "method-details", open = TRUE,
                        tags$summary("變更市場觀察日期"),
                        dateInput("market_observation_date", "市場觀察日期", value=data_max_date,
                                   min=data_min_date, max=data_max_date, format="yyyy-mm-dd", language="zh-TW", weekstart=1)),
@@ -3334,7 +3334,7 @@ div(
                 tags$br(),
                 "正式季度策略每季使用評分日以前資料估計 GARCH；估計失敗才明示採中性 50 分備援。歷史樣本仍依目前 0050 成分股代理池，存在存活者偏誤。"),
       h3("04｜策略時間順序驗證（固定 70／30 與季度規則）"),
-      p(class="page-description", "以 2022-01-01 作歷史分界：開發參考期只納入出場日早於分界的完整季度；後段保留測試只納入評分日及成交日均不早於分界的完整季度。跨越分界的持有季單獨排除並計數。參數不依測試期績效調整。這段歷史資料已在本研究中查看，故標示為歷史保留測試，不宣稱完全獨立樣本外。"),
+      p(class="page-description", "以 2022-01-01 作歷史分界：開發參考期只納入出場日早於分界的完整季度；後段保留測試只納入成交日不早於分界的完整季度。跨越分界的持有季單獨排除並計數。參數不依測試期績效調整。這段歷史資料已在本研究中查看，故標示為歷史保留測試，不宣稱完全獨立樣本外。"),
       p(class="page-description", "時間順序驗證由封面的一鍵分析同步執行。"),
       uiOutput("c55_oos_meta"),
       div(class="g18-table-wrap",tableOutput("c55_oos_table")),
@@ -3927,9 +3927,28 @@ tabPanel("研究方法",
             h2("任一交易日進場，能跑贏 0050 嗎？"),
             p("每日資料更新後預先試算。每個進場日使用前一交易日的資料評分，進場日收盤建倉，並以相同資金和日期比較 0050。兩組都扣除買入成本。"),
             p("長條圖顯示各持有期間的勝率。固定天數共用同一批進場日；下一季首日的實際持有天數各異。歷史選股使用目前成分股做代理，且相鄰樣本期間重疊。GARCH 沿用最近已完成季度的估計，其他選股分數按日更新。"),
-            uiOutput("c55_roll_content")
+            uiOutput("c55_roll_content"),
+            h3("各進場年度的勝率"),
+            p("依進場日分年，跨年出場仍歸入進場年度。年度表使用完整預算範圍，可能包含部分年度。進場情境的持有期間彼此重疊。"),
+            selectInput("c55_year_period", "持有期間",
+              c("下一季首日"="quarter", "21 交易日"="21", "42 交易日"="42", "63 交易日"="63")),
+            plotOutput("c55_roll_annual_plot", height="300px"),
+            div(class="table-responsive", tableOutput("c55_roll_annual"))
           )
         ),
+        tabPanel("結果討論｜市場情境",
+          div(class="section-box",
+            h2("0010 何時較容易領先或落後？"),
+            p("使用正式季度回測，依 0050 同期報酬正負事後分組。領先包含少跌的情況，分組結果為歷史描述。"),
+            textOutput("c55_research_span"),
+            div(class="table-responsive", tableOutput("c55_market_scenarios")),
+            h3("各情境超額最高與最低的季度"),
+            p("個股毛貢獻以期初建倉後持股市值為基準，列影響幅度最大的三檔。整組超額使用扣成本後報酬。"),
+            div(class="table-responsive", tableOutput("c55_market_cases")),
+            h3("正式持有年度績效"),
+            p("以正式成交年度歸組，季報酬複利串接。代表季是當年超額報酬絕對值最大的季度，個股毛貢獻只解釋該季持股損益的一部分。年度可能只涵蓋部分季度。"),
+            div(class="table-responsive", tableOutput("c55_official_annual"))
+          )),
 tabPanel(
       "公式、資料與限制",
       div(
@@ -3984,12 +4003,12 @@ tabPanel(
                      p("r_6M = P_t / P_(t-126) - 1；r_12-1M = P_(t-21) / P_(t-252) - 1，也就是近 12 個月報酬但跳過最近 1 個月。"),
                      p("為何是這兩個期間：6 個月是台灣動能文獻與 FactSet 市值動能指數的主要形成期；12-1 個月是 Jegadeesh-Titman 的標準做法，跳過最近 1 個月是為了避開短期反轉。"),
                      p("已移除的期間：1 週（噪音太大）、1 個月（與 6 個月高度重疊）、3 年（與 12 個月相關係數過高，屬冗餘資訊）。"),
-                     p("持續性平滑：動能分（平滑後）= 0.70 x 當期分數 + 0.30 x 上期分數。依據是 panel AR(1) 檢定，動能分持續性 beta = 0.504（t = 23.66、R 平方 = 0.254），代表上期分數對本期有實質解釋力，平滑可降低不必要的換股。")
+                     p("正式策略以當期綜合分排名。跨期動能持續性屬另一項探索性檢驗，正式選股未採跨期平滑。")
         ),
         
         tags$details(class = "method-details",
                      tags$summary("4. 風險／穩定分"),
-                     p("公式：風險穩定分 = 0.30 x P(年化波動, 反向) + 0.25 x P(最大回撤, 正向) + 0.20 x P(CVaR 95%, 反向) + 0.15 x P(Sharpe, 正向) + 0.10 x P(GARCH 比值, 反向)。全部取近 252 個交易日。"),
+                     p("風險分以年化波動 30%、最大回撤 25%、CVaR 20%、Sharpe 15%、GARCH 比值 10% 加權。歷史指標取最近 252 筆有效價格（251 筆相鄰報酬）；選股的 GARCH 比值分母另取最近 252 筆報酬。兩者均以 252 個交易日年化。"),
                      p("年化波動 = sd(r) x 根號 252；最大回撤 = min(P_t / max(P_1..P_t) - 1)；CVaR 95% 為最差 5% 交易日的平均損失；Sharpe = (平均日報酬 x 252) / 年化波動，未扣無風險利率；GARCH 比值 = 未來 63 日預測波動 / 近一年實現波動。"),
                      p("為何這樣配權重：波動 30% 最直觀且穩定；回撤 25% 是一般使用者真正有感的風險；CVaR 20% 補足波動看不到的尾端風險；Sharpe 15% 避免風險分變成「專挑不會動的股票」；GARCH 10% 為前瞻資訊但配適不穩定，只給輔助權重。")
         ),
@@ -3997,8 +4016,7 @@ tabPanel(
         tags$details(class = "method-details",
                      tags$summary("5. 0010 合成、篩選與權重"),
                      p("合成：0010 分 = 0.70 x 動能分 + 0.30 x 風險穩定分。動能給 70% 的理由是本研究單因子回測顯示動能類分數對未來報酬具正向區分能力，而風險與穩定性分數在預測報酬的目的下為負向。"),
-                     p("篩選（先篩再排，不是全部加權）：有效資料至少 280 個交易日；風險穩定分至少 20 分（相對後 20% 剔除，為主要門檻）；年化波動至多 90%、最大回撤不低於 -85%、CVaR 至多 6%（僅擋極端值）；同一產業至多 3 檔。"),
-                     p("為何用相對門檻而不是「波動小於 60%」：實證顯示絕對門檻會系統性排除高動能股，使 0010 平均動能分從 77 分掉到 50 分，組合退化為金融與電信股，與「選出相對強勢」的目標矛盾。"),
+                     p("篩選：有效價格至少 280 筆；風險穩定分至少 20 分；年化波動至多 90%、最大回撤不低於 -85%、單日 CVaR95 至多 10%；同一產業至多 3 檔。"),
                      p("權重：三種可選，預設波動度反比，w_i 正比於 1 / 波動_i，單檔上限 20%，超過部分以注水法重新分配。不使用 Markowitz 的原因是 50x50 共變異數矩陣求逆極不穩定，權重會出現負值或極端集中。")
         ),
         
@@ -4007,7 +4025,7 @@ tabPanel(
                      p("手續費 0.1425%（每筆最低 20 元，買賣各一次）、證交稅 0.3%（僅賣出）、滑價 0.1%（研究設定，買賣各一次）。"),
                      p("建倉成本 = 買進金額 x (0.1425% + 0.1%)；換股成本率 = 換手率 x (2 x 0.1425% + 2 x 0.1% + 0.3%)。"),
                      p("換手率 = 0.5 x 各檔權重變動絕對值之和，其中舊權重採用上一季持股經一季漲跌後自然漂移的權重，而非上一季的目標權重，否則會高估換手。"),
-                     p("再平衡頻率：每季一次（63 個交易日）。相鄰兩季的持有期間不重疊，避免重疊樣本造成的統計偏誤。")
+                     p("正式再平衡每季一次，依可成交日交接。63 日是部分預測與排序實驗的固定期距。首次建倉、季度再平衡及終止清倉分開解讀。")
         ),
         
         tags$details(class = "method-details",
@@ -4016,17 +4034,17 @@ tabPanel(
                      p("定態性（ADF，落後期 4）：log 價格統計量 0.678，大於 5% 臨界值 -2.86，不拒絕單根，為非定態；日對數報酬統計量 -4.55，小於 -2.86，拒絕單根，為定態。因此價格水準不可直接建模，必須用報酬。"),
                      p("模型選擇：以 ARIMA(p, 0, q)、p 與 q 為 0 到 2 網格搜尋，依 AIC 與 BIC 排序。若最佳模型與 ARIMA(0,0,0) 的差距極小，代表加入 ARMA 項沒有實質改善。"),
                      p("殘差診斷：Ljung-Box Q(10) 用來看殘差是否仍有自我相關（p 大於 0.05 代表通過）；ARCH-LM(5) 用來檢定殘差平方是否仍有自我相關（p 小於 0.05 代表存在波動叢聚，需要 GARCH）。"),
-                     p("動能持續性（panel AR(1)）：score_it = a + b x score_i,(t-1) + u_it。實證結果 b = 0.504、t = 23.66、R 平方 0.254、樣本 1647（34 季 x 50 檔）；加入個股固定效果後 b = 0.462、R 平方 0.214，代表持續性不是個股異質性造成。這是「用當期分數選股並做平滑」的統計依據。")
+                     p("動能持續性用相鄰季度的動能排名分做迴歸。係數、樣本數和配適結果請看本頁「進階統計診斷」的動態結果。")
         ),
         
         tags$details(class = "method-details",
                      tags$summary("8. GARCH 波動模型"),
                      p("模型：r_t = epsilon_t，epsilon_t = sigma_t x z_t，z_t 為標準常態；變異數方程 sigma_t 平方 = omega + alpha x epsilon_(t-1) 平方 + beta x sigma_(t-1) 平方。"),
-                     p("參數意義：omega 為長期變異數常數；alpha 為 ARCH 項，衡量昨日衝擊對今日波動的影響；beta 為 GARCH 項，衡量波動的記憶；alpha + beta 為持續性，越接近 1 越難消退；半衰期 = ln(0.5) / ln(alpha + beta)。"),
+                     p("omega 是變異數方程截距；長期變異數為 omega / (1 - alpha - beta)。alpha 衡量最新衝擊，beta 衡量波動延續。"),
                      p("估計方法：以最大概似法估計，對數概似函數為 -0.5 乘以 (ln(2 pi) + ln(sigma_t 平方) + r_t 平方 / sigma_t 平方) 之和。以重新參數化保證 alpha + beta 小於 1 的約束成立；標準誤以數值 Hessian 取逆後，再以 delta method 轉回原始參數。"),
                      p("實證結果（示範）：0050 的 omega = 0.0711、alpha = 0.1159（t = 5.5）、beta = 0.8601（t = 34.6）、alpha + beta = 0.9759、半衰期 28.5 日；台積電 alpha = 0.0985（t = 4.3）、alpha + beta = 0.9410、半衰期 11.4 日；中華電 alpha + beta = 0.8585、半衰期 4.5 日。所有 alpha 均顯著，顯示成分股普遍存在波動叢聚。"),
                      p("診斷與限制：中華電的標準化殘差 Ljung-Box Q(10) = 28.98 大於 18.31，代表仍有殘留結構，配適不足，需考慮 GARCH-t 或加入 AR 項；部分個股 alpha + beta 接近 1（近 IGARCH），長期預測不穩定，此時只報方向不報幅度。"),
-                     p("多期預測：E[sigma_(T+h) 平方] = omega + (alpha + beta) x E[sigma_(T+h-1) 平方]，從當期變異數反覆套用，h 越大越收斂到長期平均。這是模型設計（均值回歸），不是預測失效。網站取 h 為 1 到 63 的平均，換算年化波動作為下一季預測。")
+                     p("首日預測：h(T+1) = omega + alpha × 最新殘差平方 + beta × h(T)。第二日起使用 omega + (alpha + beta) × 前期預測變異數。63 日預測變異數先平均，再乘 252 開根號年化。")
         ),
         
         tags$details(class = "method-details",
@@ -6180,6 +6198,70 @@ server <- function(input, output, session) {
     bundle$deployment_snapshot <- TRUE
     bundle
   })
+  c55_rolling_yearly <- function(rows) {
+    groups <- split(rows, list(format(as.Date(rows$進場日), "%Y"), rows$期間), drop=TRUE)
+    do.call(rbind, lapply(groups, function(z) {
+      good <- z$狀態 == "完成" & is.finite(z$超額報酬)
+      x <- z[good,,drop=FALSE]
+      wins <- sum(x$超額報酬 > 1e-10)
+      data.frame(進場年=format(as.Date(z$進場日[1L]), "%Y"), period=z$期間[1L],
+        涵蓋起日=min(z$進場日), 涵蓋迄日=max(z$進場日), 有效進場日=nrow(x),
+        未完成或無效=nrow(z)-nrow(x), 領先日數=wins,
+        勝率=if(nrow(x)) wins/nrow(x) else NA_real_,
+        平均超額=if(nrow(x)) mean(x$超額報酬) else NA_real_,
+        平均持有交易日=if(nrow(x)) mean(x$持有交易日) else NA_real_)
+    }))
+  }
+  yearly_entry <- shiny::reactive({
+    x <- c55_roll_bundle()$annual
+    shiny::req(input$c55_year_period)
+    shiny::validate(shiny::need(NROW(x)>0, "年度結果尚待批次預算。"))
+    x[x$period==input$c55_year_period, setdiff(names(x),"period"), drop=FALSE]
+  })
+  output$c55_roll_annual_plot <- shiny::renderPlot({
+    x <- yearly_entry()
+    ggplot2::ggplot(x, ggplot2::aes(進場年, 勝率)) +
+      ggplot2::geom_col(fill="#28798a", na.rm=TRUE) +
+      ggplot2::scale_y_continuous(labels=scales::label_percent(), limits=c(0,1)) +
+      c40_theme_minimal()
+  })
+  research_percent <- function(x) ifelse(is.finite(x), sprintf("%.2f%%", 100*x), "—")
+  research_pp <- function(x) ifelse(is.finite(x), sprintf("%+.2f pp", 100*x), "—")
+  output$c55_roll_annual <- shiny::renderTable({
+    x <- yearly_entry()
+    x$勝率 <- research_percent(x$勝率)
+    x$平均超額 <- research_pp(x$平均超額)
+    x
+  })
+  quarter_research <- shiny::reactive({
+    z <- v5_bt()
+    shiny::validate(shiny::need(!is.null(z$research_summary), "正式研究結果尚待批次預算。"))
+    z$research_summary
+  })
+  output$c55_research_span <- shiny::renderText({
+    z <- quarter_research()
+    paste("正式持有期間", z$start, "至", z$end)
+  })
+  output$c55_market_scenarios <- shiny::renderTable({
+    x <- quarter_research()$scenarios
+    x$勝率 <- research_percent(x$勝率)
+    x$平均超額 <- research_pp(x$平均超額)
+    x
+  })
+  output$c55_market_cases <- shiny::renderTable({
+    x <- quarter_research()$cases
+    x[["0010 淨報酬"]] <- research_percent(x[["0010 淨報酬"]])
+    x[["0050 同期報酬"]] <- research_percent(x[["0050 同期報酬"]])
+    x$超額 <- research_pp(x$超額)
+    x
+  })
+  output$c55_official_annual <- shiny::renderTable({
+    x <- quarter_research()$annual
+    x[["0010 淨報酬"]] <- research_percent(x[["0010 淨報酬"]])
+    x[["0050 同期報酬"]] <- research_percent(x[["0050 同期報酬"]])
+    x$超額 <- research_pp(x$超額)
+    x
+  })
   output$c55_roll_content <- shiny::renderUI({
     bundle <- c55_roll_bundle()
     dates <- range(bundle$rows$進場日)
@@ -6295,11 +6377,12 @@ server <- function(input, output, session) {
     d <- as.data.frame(data())
     d$date <- as.Date(d$date)
     d <- d[!is.na(d$date) & is.finite(d$adjusted) & d$adjusted > 0 &
-             d$symbol %in% stock_info$symbol, , drop=FALSE]
+             !is.na(d$symbol), , drop=FALSE]
     if (!nrow(d)) return(NULL)
-    sc <- v4_score_table(d[d$date <= rated, , drop=FALSE])
+    sc <- z$official_scores[[key]]
     if (is.null(sc) || nrow(sc) < 3L) return(NULL)
-    chosen <- v4_pick(sc, n=10, max_industry=V4_SCREEN$max_industry)
+    held_symbols <- strsplit(q$持股代碼[1L], ",", fixed=TRUE)[[1L]]
+    chosen <- sc[match(held_symbols, sc$symbol),,drop=FALSE]
     if (is.null(chosen) || !nrow(chosen)) return(NULL)
 
     # 同日同股票重複資料如存在，保留最後一筆；不內插缺少的進／出場價格。
@@ -16000,11 +16083,12 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
     live_sel <- v4_sel()
     live_w <- v4_w()
     d <- as.data.frame(data());d$date<-as.Date(d$date)
-    asof <- max(d$date[d$symbol=="0050" & is.finite(d$adjusted)&d$adjusted>0],na.rm=TRUE)
+    market_dates <- sort(unique(d$date[d$symbol=="0050" & is.finite(d$adjusted)&d$adjusted>0]))
+    asof <- max(market_dates)
     official <- NULL
     bt <- tryCatch(v5_bt(),error=function(e)NULL)
     if(!is.null(bt) && !is.null(bt$ongoing) && length(bt$ongoing$初始權重)) {
-      official <- list(date=as.Date(bt$ongoing$成交日),
+      official <- list(date=as.Date(bt$ongoing$成交日), asof=as.Date(bt$ongoing$截至日期),
         score=bt$ongoing$評分表,weights=bt$ongoing$初始權重,
         label="正式季度回測的當季建倉")
     }
@@ -16021,17 +16105,21 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
       w <- official$weights; view_date <- official$date
       label <- official$label; is_suggestion <- FALSE
     }
-    price_at <- function(sym,day) {
+    price_at <- function(sym,day,max_gap) {
       z<-d[d$symbol==sym & d$date<=as.Date(day) & is.finite(d$adjusted)&d$adjusted>0,,drop=FALSE]
       if(!nrow(z)) return(NA_real_)
-      z<-z[order(z$date),,drop=FALSE];utils::tail(z$adjusted,1L)
+      z <- z[order(z$date),,drop=FALSE]
+      age <- findInterval(day, market_dates) - findInterval(tail(z$date,1L), market_dates)
+      if (age > max_gap) return(NA_real_)
+      tail(z$adjusted,1L)
     }
     target <- actual <- w
     current_date <- asof
     if(!is.null(official)) {
       target <- official$weights
-      entry_px <- vapply(names(target),price_at,numeric(1),day=official$date)
-      current_px <- vapply(names(target),price_at,numeric(1),day=asof)
+      current_date <- official$asof
+      entry_px <- vapply(names(target),price_at,numeric(1),day=official$date,max_gap=0L)
+      current_px <- vapply(names(target),price_at,numeric(1),day=current_date,max_gap=2L)
       value <- target*current_px/entry_px
       actual <- if(all(is.finite(value))&&sum(value)>0) value/sum(value) else rep(NA_real_,length(target))
       names(actual)<-names(target)
@@ -16051,7 +16139,7 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
       paste0(z$label,"｜資料截止日 ",z$asof,"。現金部位另列；正式季度持倉尚未就緒時不以建議權重冒充實際持倉。")))
     old<-names(z$target);new<-names(z$suggestion)
     tags$div(class="time-info",
-      paste0(z$label,"｜季初建倉 ",z$official$date,"｜統一最新價格截止 ",z$asof,
+      paste0(z$label,"｜季初建倉 ",z$official$date,"｜正式持倉估值截至 ",z$current_date,"｜建議資料截至 ",z$asof,
        "｜季初目標／當日實際權重差為股價自然漂移；未執行再平衡。",
        "｜最新建議相對正式持倉：保留 ",length(intersect(old,new)),
        " 檔、新增 ",length(setdiff(new,old))," 檔、剔除 ",length(setdiff(old,new))," 檔。"))
@@ -16145,8 +16233,8 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
     q$評分日<-as.Date(q$評分日);q$成交日<-as.Date(q$成交日);q$出場日<-as.Date(q$出場日)
     cut<-as.Date("2022-01-01")
     dev<-q[q$評分日<cut&q$出場日<cut,,drop=FALSE]
-    heldout<-q[q$評分日>=cut&q$成交日>=cut,,drop=FALSE]
-    crossing<-q[q$評分日<cut&q$出場日>=cut,,drop=FALSE]
+    heldout<-q[q$成交日>=cut,,drop=FALSE]
+    crossing<-q[q$成交日<cut&q$出場日>=cut,,drop=FALSE]
     metrics<-function(z,label){
       if(!nrow(z))return(data.frame(期間=label,完整季度數=0,累積報酬="資料不足",
         年化報酬="資料不足",波動率="資料不足",最大回撤="資料不足",
@@ -16154,11 +16242,9 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
         開始日="—",結束日="—",stringsAsFactors=FALSE))
       day<-r$daily;day$date<-as.Date(day$date)
       start<-min(z$成交日);end<-max(z$出場日)
-      pre<-which(day$date<start)
-      base10<-if(length(pre))day$equity10[max(pre)] else 1
-      base50<-if(length(pre))day$equity50[max(pre)] else 1
+      first_period <- start == min(q$成交日)
       path<-day[day$date>=start&day$date<=end,,drop=FALSE]
-      e10<-c(base10,path$equity10);e50<-c(base50,path$equity50)
+      e10<-if(first_period) c(1,path$equity10) else path$equity10
       lr<-diff(log(e10));years<-as.numeric(end-start)/365.25
       cum10<-prod(1+z$淨報酬)-1;cum50<-prod(1+z$基準0050)-1
       vol<-if(length(lr)>1L)stats::sd(lr)*sqrt(252) else NA_real_
@@ -16170,7 +16256,7 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
         最大回撤=sprintf("%.2f%%",100*dd),
         季度勝率=sprintf("%.1f%%",100*mean(z$淨報酬>z$基準0050)),
         平均SpearmanIC=if(any(is.finite(z$IC)))sprintf("%.3f",mean(z$IC,na.rm=TRUE)) else "—",
-        相對0050超額=sprintf("%+.2f%%",100*(cum10-cum50)),
+        相對0050超額=sprintf("%+.2f pp",100*(cum10-cum50)),
         開始日=as.character(start),結束日=as.character(end),stringsAsFactors=FALSE)
     }
     list(table=rbind(metrics(dev,"開發參考期（完整出場早於分界）"),

@@ -7,7 +7,7 @@
 # 注意：沒有歷史 0050 成分股名單時，股票池仍是目前成分的回溯代理。
 # ============================================================
 V5_COST <- list(fee=0.001425, min_fee=20, tax=0.003, slip=0.001)
-V5_GARCH_CACHE_VERSION <- "C55-quarter-garch-v1"
+V5_GARCH_CACHE_VERSION <- "C55-quarter-garch-v2"
 
 # Point-in-time date helpers are deliberately separate from v52_trade_idx():
 # market observation dates map backward; execution still requires a real price
@@ -75,6 +75,7 @@ v5_garch_snapshot <- function(available, rated, cache, window=1000L,
           "估計未收斂／指標無效→GARCH中性50分"
       } else status <- "估計失敗→GARCH中性50分"
     }
+    if (!identical(status, "估計成功") || !is.finite(ratio) || ratio <= 0) ratio <- NA_real_
     rows[[j]] <- data.frame(key=key,symbol=sym,date=as.Date(rated),ratio=ratio,
       forecast_vol=forecast_vol,real_vol=real_vol,status=status,stringsAsFactors=FALSE)
     computed[j] <- TRUE
@@ -501,6 +502,11 @@ v5_backtest_v4 <- function(df, hold=63, n=10, cap=0.20,
     net <- equity_after_buy/starting_equity-1
     gross <- before_rebalance/old_equity_after_buy-1
     bench <- pm[end_i,"0050"]/pm[start_i,"0050"]-1
+    entry_value <- old_shares * pm[start_i, holding_symbols]
+    contribution <- (old_shares * pxend - entry_value) / old_equity_after_buy
+    driver_order <- utils::head(order(abs(contribution), decreasing = TRUE), 3L)
+    drivers <- paste(sprintf("%s %+.2f pp", holding_symbols[driver_order],
+                             contribution[driver_order] * 100), collapse = "、")
     if (!is.finite(net)||net<=-1 || !is.finite(bench) || bench<=-1) stop("無效報酬或淨值。")
     # 季度邊界以「換股後淨值」衡量：完整成本歸屬每個季末的換股事件。
     cost_period <- trans$cost + if(j==1L) start_fee$cost else 0
@@ -512,19 +518,19 @@ v5_backtest_v4 <- function(df, hold=63, n=10, cap=0.20,
      # Keep the initial all-cash build separate from a quarterly rebalance.
      # Target-weight turnover uses the post-price-drift, pre-trade holdings.
      old_actual_w <- old_shares*pxend/before_rebalance
-     target_w <- nxt$weights
-     turnover_symbols <- union(names(old_actual_w),names(target_w))
+     target_w <- target
+     turnover_symbols <- union(c(names(old_actual_w), "CASH"),names(target_w))
      old_for_turn <- stats::setNames(rep(0,length(turnover_symbols)),turnover_symbols)
      new_for_turn <- old_for_turn
      old_for_turn[names(old_actual_w)] <- old_actual_w
      if(length(target_w)) new_for_turn[names(target_w)] <- target_w/sum(target_w)
+     else new_for_turn["CASH"] <- 1
      target_turnover <- 0.5*sum(abs(new_for_turn-old_for_turn))
      amount_turnover <- (sum(trans$buy,na.rm=TRUE)+sum(trans$sell,na.rm=TRUE))/before_rebalance
      turnover_period <- target_turnover
-     kept_symbols <- intersect(names(cur$weights),names(nxt$weights))
-     new_symbols <- setdiff(names(nxt$weights),names(cur$weights))
-     dropped_symbols <- setdiff(names(cur$weights),names(nxt$weights))
-     if(length(nxt$weights)==0L) dropped_symbols <- names(cur$weights)
+     kept_symbols <- intersect(names(cur$weights), names(target_w))
+     new_symbols <- setdiff(names(target_w), names(cur$weights))
+     dropped_symbols <- setdiff(names(cur$weights), names(target_w))
      initial_turnover <- if(j==1L) 1 else 0
     score <- cur$score
     universe_score <- score[score$symbol%in%colnames(pm) & score$pass %in% TRUE &
@@ -539,12 +545,12 @@ v5_backtest_v4 <- function(df, hold=63, n=10, cap=0.20,
     # returns are observed; only the outcome is measured after the holding period.
     score_top <- utils::head(ss,n)
     score_bottom <- utils::tail(ss,n)
-    realized_rank <- ss[order(-fwd,na.last=TRUE)]
+    realized_rank <- ss[valid_fwd][order(-fwd[valid_fwd])]
     actual_top <- utils::head(realized_rank,n)
-    hit <- length(intersect(names(cur$weights),actual_top))/n
+    hit <- if (length(actual_top) == n) length(intersect(names(cur$weights),actual_top))/n else NA_real_
     top_fwd <- fwd[match(score_top,ss)]
     bottom_fwd <- fwd[match(score_bottom,ss)]
-    spread <- if(length(score_top)>=3L && length(score_bottom)>=3L &&
+    spread <- if(!length(intersect(score_top, score_bottom)) && length(score_top)>=3L && length(score_bottom)>=3L &&
                   sum(is.finite(top_fwd))>=3L && sum(is.finite(bottom_fwd))>=3L)
       mean(top_fwd,na.rm=TRUE)-mean(bottom_fwd,na.rm=TRUE) else NA_real_
     held_label <- paste0(if(exists("get_stock_name",mode="function"))get_stock_name(names(cur$weights)) else
@@ -566,6 +572,7 @@ v5_backtest_v4 <- function(df, hold=63, n=10, cap=0.20,
       累積淨值=equity_after_buy/capital,累積0050=pm[end_i,"0050"]/bench_start,
        命中率=hit,IC=ic,Spread=spread,持股=held_label,
        持股代碼=paste(names(cur$weights),collapse=","),
+       個股毛貢獻摘要=drivers,
        目標權重=paste(paste0(names(cur$weights),"=",sprintf("%.8f",cur$weights)),collapse=";"),
       stringsAsFactors=FALSE)
   }
@@ -665,7 +672,10 @@ v5_backtest_v4 <- function(df, hold=63, n=10, cap=0.20,
       price_carry_observations=nrow(stale_table),delayed_trades=nrow(delayed_table),
       last_verified_date=utils::tail(q$出場日,1L),
       daily_mdd=min(dd10/cummax(dd10)-1),bench_daily_mdd=min(dd50/cummax(dd50)-1))
-  list(quarters=q,daily=day,stats=stats,
+  official_scores <- setNames(lapply(plan[seq_len(nrow(q))], function(x) x$score),
+                             as.character(q$評分日))
+  list(quarters=q,daily=day,stats=stats,official_scores=official_scores,
+       research_summary=c55_quarter_research_summary(q),
        trades=do.call(rbind,trade_log),valuation_carry=stale_table,
        delayed_trades=delayed_table,ongoing=ongoing,
        version="C54 completed-quarter backtest + open-quarter mark-to-market",
@@ -678,4 +688,31 @@ v5_backtest_v4 <- function(df, hold=63, n=10, cap=0.20,
                  "以調整後收盤價代理成交價；持倉允許小數股、不含流動性衝擊。",
                  "季度報酬以換股後淨值為邊界，當期出場日的換股交易費用計入該期。",
                  if(!is.null(ongoing)) "進行中季度僅追蹤建倉後淨值，不含未來平倉費用；並不計入已完成季度勝率。"))
+}
+
+c55_quarter_research_summary <- function(q) {
+  gap <- q$淨報酬 - q$基準0050
+  years <- format(as.Date(q$成交日), "%Y")
+  groups <- ifelse(q$基準0050 > 0, "0050 上漲",
+                   ifelse(q$基準0050 < 0, "0050 下跌", "0050 持平"))
+  annual <- do.call(rbind, lapply(split(seq_len(nrow(q)), years), function(i) {
+    a <- prod(1 + q$淨報酬[i]) - 1
+    b <- prod(1 + q$基準0050[i]) - 1
+    data.frame(持有年度=years[i[1L]], 季數=length(i), 領先季數=sum(gap[i] > 0),
+               "0010 淨報酬"=a, "0050 同期報酬"=b, 超額=a-b,
+               代表季成交日=q$成交日[i[which.max(abs(gap[i]))]],
+               代表季個股毛貢獻=q$個股毛貢獻摘要[i[which.max(abs(gap[i]))]], check.names=FALSE)
+  }))
+  scenarios <- do.call(rbind, lapply(split(seq_len(nrow(q)), groups), function(i) {
+    data.frame(市場情境=groups[i[1L]], 完整季數=length(i), 領先季數=sum(gap[i] > 0),
+               勝率=mean(gap[i] > 0), 平均超額=mean(gap[i]))
+  }))
+  cases <- do.call(rbind, lapply(split(seq_len(nrow(q)), groups), function(i) {
+    j <- unique(c(i[which.max(gap[i])], i[which.min(gap[i])]))
+    data.frame(市場情境=groups[j], 成交日=q$成交日[j], 出場日=q$出場日[j],
+               "0010 淨報酬"=q$淨報酬[j], "0050 同期報酬"=q$基準0050[j],
+               超額=gap[j], 個股毛貢獻=q$個股毛貢獻摘要[j], check.names=FALSE)
+  }))
+  list(annual=annual, scenarios=scenarios, cases=cases,
+       start=min(q$成交日), end=max(q$出場日))
 }

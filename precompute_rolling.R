@@ -107,9 +107,11 @@ shiny::testServer(app, {
   if (!any(rows$狀態 == "完成")) stop("No valid rolling observations")
   names(keys) <- as.character(dates[entries])
   tmp <- tempfile("c55_rolling_", tmpdir = "data")
-  saveRDS(list(schema = schema, version = version, rows = rows, keys = keys), tmp)
-  if (!file.rename(tmp, path)) {
+  saveRDS(list(schema = schema, version = version, rows = rows, keys = keys,
+               annual = c55_rolling_yearly(rows)), tmp)
+  if (!file.rename(tmp, path) && !file.copy(tmp, path, overwrite = TRUE)) {
     unlink(tmp)
     stop("Could not publish rolling results")
   }
+  if (file.exists(tmp)) unlink(tmp)
 })

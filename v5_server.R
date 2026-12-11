@@ -17,7 +17,7 @@
       data_md5 <- stock_snapshot()$file_md5
       membership_md5 <- if(file.exists("data/0050_membership_history.csv"))
         unname(tools::md5sum("data/0050_membership_history.csv")) else "missing"
-      if(!is.null(pre)&&identical(pre$schema,"C55.1")&&
+      if(!is.null(pre)&&identical(pre$schema,"C55.2")&&
          identical(pre$data_md5,data_md5)&&identical(pre$membership_md5,membership_md5)&&
          !is.null(pre$result$quarters)&&nrow(pre$result$quarters)>0)
         return(list(result=pre$result,error=NULL,source="已驗證 C55 預先計算快取"))

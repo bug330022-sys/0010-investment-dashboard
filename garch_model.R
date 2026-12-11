@@ -66,7 +66,9 @@ garch11_fit <- function(r_pct, maxit = 2000, burn = 20) {
                           control = list(maxit = maxit, reltol = 1e-10)),
              silent = TRUE)
     if (!inherits(o, "try-error") && is.finite(o$value) && o$value < 1e9) {
-      if (is.null(best) || o$value < best$value) best <- o
+      if (is.null(best) ||
+          (o$convergence == 0L && best$convergence != 0L) ||
+          (identical(o$convergence, best$convergence) && o$value < best$value)) best <- o
     }
   }
   if (is.null(best)) return(NULL)
@@ -194,11 +196,11 @@ garch_analyse_one <- function(px, window = 1000, horizon = 63) {
 
   sm <- garch11_summary(fit, horizon)
 
-  tail_n <- min(252, length(r))
-  rvol <- sqrt(mean(r[(length(r) - tail_n + 1):length(r)]^2) * GARCH_TD) / 100
+  rvol <- stats::sd(utils::tail(r, 252L)) * sqrt(GARCH_TD) / 100
   ew <- ewma_vol(r)
 
-  ratio <- if (is.finite(rvol) && rvol > 0) sm$forecast_vol / rvol else NA_real_
+  ratio <- if (isTRUE(fit$converged) && is.finite(rvol) && rvol > 0)
+    sm$forecast_vol / rvol else NA_real_
 
   list(
     fit = fit, summary = sm, returns = r,

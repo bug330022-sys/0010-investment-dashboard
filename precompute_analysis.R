@@ -38,8 +38,9 @@ shiny::testServer(app, {
   tmp <- tempfile("c55_analysis_", tmpdir = "data")
   saveRDS(list(version = version, results = results), tmp)
   # The temporary file is on the same filesystem, so readers see a complete bundle.
-  if (!file.rename(tmp, c55_cache_path)) {
+  if (!file.rename(tmp, c55_cache_path) && !file.copy(tmp, c55_cache_path, overwrite = TRUE)) {
     unlink(tmp)
     stop("Could not publish the analysis cache")
   }
+  unlink(tmp)
 })

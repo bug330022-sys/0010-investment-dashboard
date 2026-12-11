@@ -22,7 +22,7 @@ result<-tryCatch(env$v5_backtest_v4(readRDS(data_path),hold=63,n=10,cap=.20,
   error=function(e) stop("C55 quarterly precompute failed: ", conditionMessage(e)))
 if (is.null(result$quarters) || !nrow(result$quarters)) stop("No completed quarters to publish")
 if(!is.null(result)) {
-  payload<-list(schema="C55.1",data_md5=input_md5,membership_md5=membership_md5,
+  payload<-list(schema="C55.2",data_md5=input_md5,membership_md5=membership_md5,
     computed_at=Sys.time(),result=result)
   tmp<-tempfile("c55_backtest_",tmpdir="data",fileext=".rds")
   saveRDS(payload,tmp,compress="xz")

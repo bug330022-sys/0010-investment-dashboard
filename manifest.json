@@ -4880,34 +4880,34 @@
   },
   "files": {
     "app.R": {
-      "checksum": "7c0174ced6820ff7d992a94ef18ce87f"
+      "checksum": "74436421049192b504aa213f349fb27b"
     },
     "c55_daily_snapshot.R": {
-      "checksum": "14cfa459ba729b30f377e3ffa25118e1"
+      "checksum": "d7525a9f36dd52cfaf4a9156f97ce81e"
     },
     "c55_simulation.R": {
       "checksum": "bdec1bc416dcde7efe6e9121bc0b9205"
     },
     "data/c55_analysis_precomputed.rds": {
-      "checksum": "73da9825186f6f3140ca41fde2b7fc0c"
+      "checksum": "0740508682c65436e9b359f0ffc770a9"
     },
     "data/c55_backtest_precomputed.rds": {
-      "checksum": "4848eabf73af2b3b460896ac386cf8b2"
+      "checksum": "173a35ad61d1ba20b3ef04c6d8fcfd0c"
     },
     "data/c55_rolling_precomputed.rds": {
-      "checksum": "38f5a37fb05c5b15a85998c18d0a02d8"
+      "checksum": "5a229c533d44e736c61493cc2276c031"
     },
     "data/daily_selection_snapshots.csv": {
-      "checksum": "22de13ee590805cec97b8b9aeccea524"
+      "checksum": "cf509b9ebe295c25c4a82115e1d63899"
     },
     "data/data_meta.json": {
-      "checksum": "ab36a9b752e58a607adb4c8d03851ccb"
+      "checksum": "dabeec96442d1d6f8690a82613089e10"
     },
     "data/garch_live_cache.rds": {
-      "checksum": "ed5f8db843db13b745868d00fbf04c99"
+      "checksum": "945c85c6d121913ef8caa3c949e22e60"
     },
     "data/garch_quarter_cache.rds": {
-      "checksum": "0c399f2a122f772cb9dee19d8ffda3d5"
+      "checksum": "6922ddc95a735d3f0045e3a359f1b3a7"
     },
     "data/initial_data.rds": {
       "checksum": "e3daf73caade05278857c6f36ef6fe7e"
@@ -4919,7 +4919,7 @@
       "checksum": "bfcec9e7b8c390ce4ab943b79a43aa61"
     },
     "garch_model.R": {
-      "checksum": "0e97831729ec6b0380b0da053b2842a0"
+      "checksum": "e1d464dc8db2bc08f2d052d56785707d"
     },
     "p10_model.R": {
       "checksum": "6222d3f6f9c389e5187a96879b4a08b1"
@@ -4931,52 +4931,52 @@
       "checksum": "5ea6a0357f4e5a3ddfceb103d6ada7cf"
     },
     "v4_score.R": {
-      "checksum": "ce34f5bada9f74b060709aaf7d879d35"
+      "checksum": "c228df274ab579930e441a6ae3f22b81"
     },
     "v4_ts.R": {
       "checksum": "8f3af06d9c4d32898a1a7959b7f12905"
     },
     "v5_backtest.R": {
-      "checksum": "f15b9f8ae9cef306f2e239b80ad02610"
+      "checksum": "4cc45941d1ad785857cc0894859c68e7"
     },
     "v5_garch_diag.R": {
       "checksum": "4a67644b0640ce4f1b192efac377f83f"
     },
     "v5_server.R": {
-      "checksum": "47d4e0e9a0a9e7cbbab41cbf4ab8afdd"
+      "checksum": "df126f2652d8af3ec20bb026e9eb767b"
     },
     "www/c40_dark_theme.css": {
-      "checksum": "88903922857118b6706baaa3a367fb9d"
+      "checksum": "e83fb6801b1d09dbe26a38974e32a9f0"
     },
     "www/c41_light_theme.css": {
-      "checksum": "6a7ae67631436fa38a9b1b28b0e4670d"
+      "checksum": "7b217bd436d48e1d902586695a523bbd"
     },
     "www/c41_theme_switch.css": {
-      "checksum": "455ed1988f15c47ddc88100fc7e9393e"
+      "checksum": "fbbcc7966333e1cae2f328f843e54a9e"
     },
     "www/c41_theme_switch.js": {
-      "checksum": "8c4d59956bcae9281ef6fbbd3f22496a"
+      "checksum": "7f6a18b2fa57a0b18cda376d07454906"
     },
     "www/c42_readability_fix.css": {
-      "checksum": "5db4855b1b31403a1fc265242efdb300"
+      "checksum": "037d3a9be0e8b0d1e06c500f2be2395e"
     },
     "www/c43_home_layout.css": {
-      "checksum": "01c3091bafcf20122d5470048f4ec26e"
+      "checksum": "6b3743c156372f4f81795a918b3f4857"
     },
     "www/c44_home_charts_compare.css": {
-      "checksum": "601b98d03360dc8f57781361d36ae3b9"
+      "checksum": "31714318bf183e1dbd993b603337f19b"
     },
     "www/c47_quarter_wide_charts.css": {
-      "checksum": "1e8abd66387cf82e55961d56c82f4d1d"
+      "checksum": "88c08d8c8838df412787fb5af8a094e5"
     },
     "www/c48_home_original.css": {
-      "checksum": "3c4b2e5738f56559f2e8c5a8737ef0e5"
+      "checksum": "0a4697e1f5b8837b6c9b433d3d1fbd65"
     },
     "www/c49_header_run_and_diagnostics.css": {
-      "checksum": "da9ea093a5e008e8243b701dab60e9c3"
+      "checksum": "05f2d2612f7dd9c167f77d4c209393cc"
     },
     "www/c51_quarter_picker.css": {
-      "checksum": "cede5b2ae53682ffd080c0bcf2edfaa4"
+      "checksum": "057470aedd605e644d482c14e23d3646"
     },
     "www/c53_independent_quarters.css": {
       "checksum": "18431586de738ae1d2fa78efa35e2eee"

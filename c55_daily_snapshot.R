@@ -46,7 +46,7 @@ c55_append_daily_snapshot <- function(data_path="data/stock_data.rds",
   chosen<-env$v4_pick(scored,10L)
   if(nrow(chosen)<10L)stop("當日無法完成十檔配置；不寫入正常配置快照。")
   w<-env$v4_weights(chosen,scheme="inv_vol",cap=0.20)
-  model<-("C55.1-MOM70-RISK30-GARCH63")
+  model<-("C55.2-MOM70-RISK30-GARCH63")
   out<-data.frame(data_date=as.character(cutoff),signal_generated_at=format(Sys.time(),"%Y-%m-%d %H:%M:%S %Z"),
     symbol=as.character(scored$symbol),name=as.character(scored$name),industry=as.character(scored$industry),
     momentum_score=as.numeric(scored$mom_score),risk_stability_score=as.numeric(scored$risk_score),
