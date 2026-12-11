@@ -3323,10 +3323,13 @@ div(
       p(class="page-description","以歷史評分而非事後報酬定義高低分組；這是選股訊號測試，不等於含交易成本的 0010 策略回測。"),
       h3("排名的歷史有效性比較", class = "rank-lab-section"),
             p(class = "page-description",
-              "比較純動能、純風險、各半、現行 70／30，以及目前自訂比例：每季依當時資料評分，下一交易日開始觀察未來 63 個交易日。"),
-      p(class="page-description", "歷史比較由封面的一鍵分析同步執行。"),
-            div(style = "margin-top:12px;", textOutput("rank_lab_history_status")),
-            tableOutput("rank_lab_history_table"),
+              "動能權重每 5 個百分點一組，共 21 組。每季依當時資料評分，從下一交易日起觀察後續 63 個交易日。"),
+            textOutput("rank_lab_history_status"),
+            selectInput("rank_lab_metric", "比較指標",
+                        c("平均 Spearman IC" = "ic", "Top 10 後續平均報酬" = "top",
+                          "Top 10 − Bottom 10 報酬差" = "spread")),
+            plotOutput("rank_lab_history_plot", height = "320px"),
+            div(class = "table-responsive", tableOutput("rank_lab_history_table")),
             div(class = "plot-explanation",
                 "這是『排名訊號』的比較：Top 10 後續報酬與 Bottom 10 後續報酬都採等權平均，未扣交易成本；不是正式 0010 組合下一交易日進場、含成本的季度策略回測。",
                 tags$br(),
@@ -3929,7 +3932,7 @@ tabPanel("研究方法",
             p("長條圖顯示各持有期間的勝率。固定天數共用同一批進場日；下一季首日的實際持有天數各異。歷史選股使用目前成分股做代理，且相鄰樣本期間重疊。GARCH 沿用最近已完成季度的估計，其他選股分數按日更新。"),
             uiOutput("c55_roll_content"),
             h3("各進場年度的勝率"),
-            p("依進場日分年，跨年出場仍歸入進場年度。年度表使用完整預算範圍，可能包含部分年度。進場情境的持有期間彼此重疊。"),
+            p("依進場日分年，跨年出場仍歸入進場年度。全期間平均勝率為所有跑贏的進場日除以所有有效進場日。年度表使用完整預算範圍，可能包含部分年度。"),
             selectInput("c55_year_period", "持有期間",
               c("下一季首日"="quarter", "21 交易日"="21", "42 交易日"="42", "63 交易日"="63")),
             plotOutput("c55_roll_annual_plot", height="300px"),
@@ -6020,8 +6023,6 @@ server <- function(input, output, session) {
   }
   all_window <- function() estimate_window(input$g21_all_window)
   diag_window <- function() estimate_window(input$g10_window)
-  score_weight <- function() if (is.null(input$rank_lab_mom_weight)) 70 else
-    as.numeric(input$rank_lab_mom_weight)
   quarter_settings <- function() list(
     cap = if (is.null(input$g10_cap) || !is.finite(input$g10_cap)) .20 else input$g10_cap,
     scheme = if (is.null(input$g10_scheme)) "inv_vol" else input$g10_scheme
@@ -6218,9 +6219,23 @@ server <- function(input, output, session) {
     shiny::validate(shiny::need(NROW(x)>0, "年度結果尚待批次預算。"))
     x[x$period==input$c55_year_period, setdiff(names(x),"period"), drop=FALSE]
   })
+  yearly_entry_total <- shiny::reactive({
+    x <- yearly_entry()
+    n <- sum(x$有效進場日)
+    valid <- x$有效進場日 > 0
+    data.frame(進場年 = "全期間平均", 涵蓋起日 = min(x$涵蓋起日),
+      涵蓋迄日 = max(x$涵蓋迄日), 有效進場日 = n,
+      未完成或無效 = sum(x$未完成或無效), 領先日數 = sum(x$領先日數),
+      勝率 = if (n > 0) sum(x$領先日數) / n else NA_real_,
+      平均超額 = if (n > 0) stats::weighted.mean(x$平均超額[valid], x$有效進場日[valid]) else NA_real_,
+      平均持有交易日 = if (n > 0) stats::weighted.mean(x$平均持有交易日[valid], x$有效進場日[valid]) else NA_real_)
+  })
   output$c55_roll_annual_plot <- shiny::renderPlot({
     x <- yearly_entry()
     ggplot2::ggplot(x, ggplot2::aes(進場年, 勝率)) +
+      ggplot2::geom_hline(data = yearly_entry_total(), ggplot2::aes(yintercept = 勝率),
+                         colour = "#7D481D", linetype = "dashed", na.rm = TRUE) +
+      ggplot2::labs(x = "進場年度", y = "勝率", caption = "虛線為全期間平均勝率") +
       ggplot2::geom_col(fill="#28798a", na.rm=TRUE) +
       ggplot2::scale_y_continuous(labels=scales::label_percent(), limits=c(0,1)) +
       c40_theme_minimal()
@@ -6228,7 +6243,7 @@ server <- function(input, output, session) {
   research_percent <- function(x) ifelse(is.finite(x), sprintf("%.2f%%", 100*x), "—")
   research_pp <- function(x) ifelse(is.finite(x), sprintf("%+.2f pp", 100*x), "—")
   output$c55_roll_annual <- shiny::renderTable({
-    x <- yearly_entry()
+    x <- rbind(yearly_entry(), yearly_entry_total())
     x$勝率 <- research_percent(x$勝率)
     x$平均超額 <- research_pp(x$平均超額)
     x
@@ -7033,13 +7048,16 @@ server <- function(input, output, session) {
     )
   }, striped = TRUE, bordered = TRUE, hover = TRUE)
 
-  # 歷史驗證只在按鈕觸發時計算；當期權重滑桿不會觸發重算或修改正式持倉。
+  # 共用批次預算的 21 組結果；當期權重滑桿只切換圖上的標示。
   rank_lab_garch_cache <- new.env(parent=emptyenv())
-  rank_lab_history <- cached_analysis("rank_lab_history", score_weight, function() {
-    custom_w <- score_weight()
-    cases <- c("純動能 100／0" = 100, "純風險 0／100" = 0,
-               "各半 50／50" = 50, "現行 70／30" = 70,
-               "自訂權重" = as.numeric(custom_w))
+  rank_lab_history <- cached_analysis("rank_lab_history", function() NULL, function() {
+    weights <- seq(0, 100, by = 5)
+    labels <- paste0(weights, "／", 100 - weights)
+    labels[weights == 0] <- "純風險 0／100"
+    labels[weights == 50] <- "各半 50／50"
+    labels[weights == 70] <- "現行 70／30"
+    labels[weights == 100] <- "純動能 100／0"
+    cases <- stats::setNames(weights, labels)
     d <- as.data.frame(data())
     d$date <- as.Date(d$date)
     d <- d[d$symbol %in% c("0050", stock_info$symbol) &
@@ -7117,7 +7135,7 @@ server <- function(input, output, session) {
     })
     shiny::validate(shiny::need(length(hist) > 0, "歷史有效樣本不足，無法完成比較。"))
     raw <- do.call(rbind, hist)
-    # 公平比較：五種方案只使用三項驗證結果皆有效的共同季度。
+    # 各方案只使用三項驗證結果皆有效的共同季度。
     # 不因某策略少了有效價格，而偷偷更換比較期間。
     common_dates <- unique(as.character(raw$date))
     common_dates <- common_dates[vapply(common_dates, function(day) {
@@ -7126,7 +7144,7 @@ server <- function(input, output, session) {
         all(is.finite(z$top) & is.finite(z$spread) & is.finite(z$ic))
     }, logical(1))]
     shiny::validate(shiny::need(length(common_dates) > 0,
-      "五種方案沒有共同的完整驗證季度；請確認歷史資料足夠。"))
+      "各方案沒有共同的完整驗證季度；請確認歷史資料足夠。"))
     raw <- raw[as.character(raw$date) %in% common_dates, , drop = FALSE]
     summarise_one <- function(label) {
       z <- raw[raw$scenario == label, , drop = FALSE]
@@ -7137,7 +7155,7 @@ server <- function(input, output, session) {
                  ic = safe_mean(z$ic), stringsAsFactors = FALSE)
     }
      list(summary = do.call(rbind, lapply(names(cases), summarise_one)),
-          from = min(raw$date), to = max(raw$date), custom = custom_w)
+          from = min(raw$date), to = max(raw$date))
   })
 
   output$rank_lab_history_status <- shiny::renderText({
@@ -7145,9 +7163,31 @@ server <- function(input, output, session) {
       return("尚未執行歷史比較；可先調整滑桿觀察當期排名。")
     h <- rank_lab_history()
     shiny::req(!is.null(h))
-    paste0("完成：共同評分日 ", h$from, " ～ ", h$to,
-           "｜自訂權重以按下按鈕時的 ", h$custom, "／", 100-h$custom,
-           " 計算；調整滑桿後請重新按『執行歷史比較』。")
+    paste0(nrow(h$summary), " 組｜共同評分日 ", h$from, " ～ ", h$to,
+           "｜", h$summary$n[1], " 個完整季度")
+  })
+  output$rank_lab_history_plot <- shiny::renderPlot({
+    t <- rank_lab_history()$summary
+    metric <- input$rank_lab_metric
+    shiny::req(metric %in% c("ic", "top", "spread"))
+    weight <- if (is.null(input$rank_lab_mom_weight)) 70 else input$rank_lab_mom_weight
+    t$value <- t[[metric]]
+    t$selected <- t$weight == weight
+    format_y <- switch(metric, ic = scales::label_number(accuracy = .01),
+      top = scales::label_percent(), spread = scales::label_number(scale = 100, suffix = " pp"))
+    label_y <- switch(metric, ic = "平均 Spearman IC",
+      top = "Top 10 後續 63 日平均報酬", spread = "Top 10 − Bottom 10 報酬差")
+    point <- t[t$selected, , drop = FALSE]
+    ggplot2::ggplot(t, ggplot2::aes(weight, value)) +
+      ggplot2::geom_hline(yintercept = 0, colour = "#A7B4BE", linetype = "dotted") +
+      ggplot2::geom_line(colour = "#216783", linewidth = 1) +
+      ggplot2::geom_point(colour = "#216783", size = 1.6) +
+      ggplot2::geom_point(data = point, colour = "#AF5A22", size = 3) +
+      ggplot2::scale_x_continuous(breaks = seq(0, 100, by = 20)) +
+      ggplot2::scale_y_continuous(labels = format_y) +
+      ggplot2::labs(x = "動能權重（%）", y = label_y,
+        caption = paste0("橘點為滑桿所選比例 ", weight, "／", 100 - weight)) +
+      c40_theme_minimal()
   })
   output$rank_lab_history_table <- shiny::renderTable({
     if (c55_run_all_count() == 0L) return(NULL)
@@ -7157,11 +7197,10 @@ server <- function(input, output, session) {
     p <- function(v) ifelse(is.finite(v), sprintf("%+.2f%%", 100 * v), "—")
     fmt_ic <- function(v) ifelse(is.finite(v), sprintf("%+.3f", v), "—")
     data.frame(
-      評分方案 = ifelse(t$scenario == "自訂權重",
-                      paste0("自訂 ", t$weight, "／", 100-t$weight), t$scenario),
+      評分方案 = t$scenario,
       有效季數 = t$n,
       `Top10後續63日平均報酬` = p(t$top),
-      `Top10－Bottom10` = p(t$spread),
+      `Top10－Bottom10` = research_pp(t$spread),
       `平均Spearman IC` = fmt_ic(t$ic),
       check.names = FALSE, stringsAsFactors = FALSE
     )
@@ -16704,7 +16743,7 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
     g10_store = list(run = g10_store, settings = all_window),
     v5_gall = list(run = v5_gall, settings = diag_window),
     v22_all_oos = list(run = v22_all_oos, settings = function() NULL),
-    rank_lab_history = list(run = rank_lab_history, settings = score_weight),
+    rank_lab_history = list(run = rank_lab_history, settings = function() NULL),
     c55_oos = list(run = c55_oos, settings = function() NULL),
     v4ts_persist = list(run = v4ts_persist, settings = function() NULL),
     c55_simulation = list(run = c55_simulation_default, settings = sim_settings),
