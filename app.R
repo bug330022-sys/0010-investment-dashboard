@@ -2912,7 +2912,7 @@ tabPanel(
         div(class = "c43-home-main",
       div(class = "section-box",
           h2("0010 與 0050 累積報酬走勢"),
-          p(class = "page-description", "0010 與 0050 沿用相同歷史策略淨值；季度選單只切換觀看區間、不重新選股。預設顯示最新追蹤季度；『已完成』納入正式回測，『進行中』僅暫估至最新有效收盤日，不列入正式季勝率。"),
+          p(class = "page-description", "0010 與 0050 沿用相同歷史策略淨值；季度選單只切換觀看區間、不重新選股。預設顯示全部已完成季度；『已完成』納入正式回測，『進行中』僅暫估至最新有效收盤日，不列入正式季勝率。"),
           selectInput("c51_curve_scope", "累積報酬圖｜選擇季度：",
                       choices=c("歷史績效準備中"="waiting"), selected="waiting", width="100%"),
           textOutput("v9_curve_actual_range"),
@@ -3225,6 +3225,10 @@ tabPanel(
             "季度策略回測",
             div(class = "g18-panel",
               h3("0010 季度再平衡回測"),
+              tags$details(tags$summary("全期雙方績效與配對檢定｜簡報 14、25"),
+                p("以 100 萬元起算。0010 扣除模擬交易成本，0050 以還原價格買入持有，未另扣投資人交易費用。"),
+                div(class="table-responsive",tableOutput("pair_compare")),textOutput("pair_test"),
+                p("以每季 0010 減 0050 的報酬差檢定平均是否為零。單尾僅適用於事先設定優於基準的假設。一般 t 檢定假定季度差值相互獨立，未校正時間相關及多重試驗。")) ,
               p(class = "g18-intro", "每季依當時可得資料評分，於下一個可成交交易日建倉，依實際成交季度標示。可按實際持有年度查看季度結果。"),
               div(class = "g18-warning", "年度依實際成交日（持有季度）分組；評分日、成交日及出場日會另外列出。跨年持有期間歸入成交日所在年度。"),
               p(class = "g18-hint", "每個歷史評分日只使用當時以前的價格，並估計該季 GARCH 風險比後納入原有風險分；失敗或不收斂時明確採中性 50 分備援。歷史 GARCH 結果以資料窗雜湊快取。"),
@@ -3252,7 +3256,8 @@ tabPanel(
                   p(class = "g18-hint", "以下是原本的「全回測期間」指標與淨值，不隨年份選單改變；避免把局部年度與完整期間混淆。"),
                   h4("歷史排名有效性（評分日前分組）"),
                   p(class="v25-rank-warning", "Top10 與 Bottom10 在評分日依既有合成分數事先固定，再比較其後續報酬；不以事後報酬挑選分組。歷史成分股仍可能受存活者偏誤影響。"),
-                  tableOutput("v5_bt_acc"),
+                  div(class="table-responsive",tableOutput("v5_bt_acc")),
+                  textOutput("pool_note"),
                   div(class = "plot-explanation", textOutput("v5_bt_result", inline = TRUE)),
                   h4("全期間績效摘要"), tableOutput("v5_bt_stats"),
                   h4("全期間淨值走勢（已扣成本）"), plotOutput("v5_bt_curve", height = "420px"),
@@ -3336,6 +3341,10 @@ div(
                 "IC 為當期分數與未來 63 日報酬的 Spearman 相關；Top10 − Bottom10 依當期評分排序，不使用未來報酬挑選 Bottom10。",
                 tags$br(),
                 "正式季度策略每季使用評分日以前資料估計 GARCH；估計失敗才明示採中性 50 分備援。歷史樣本仍依目前 0050 成分股代理池，存在存活者偏誤。"),
+      h3("正式策略的 21 組配置比較｜簡報 10–11"),
+      p("每次只改動能與風險的評分占比。沿用逐季 GARCH、逆波動度、單檔 20% 上限及交易成本。與上方等權訊號、簡報舊版 37 季中性 GARCH 試算分開解讀。"),
+      textOutput("sweep_note"),plotOutput("sweep_line",height="285px"),
+      tags$details(tags$summary("查看全部比例及風險指標"),div(class="table-responsive",tableOutput("sweep_table"))),
       h3("04｜策略時間順序驗證（固定 70／30 與季度規則）"),
       p(class="page-description", "以 2022-01-01 作歷史分界：開發參考期只納入出場日早於分界的完整季度；後段保留測試只納入成交日不早於分界的完整季度。跨越分界的持有季單獨排除並計數。參數不依測試期績效調整。這段歷史資料已在本研究中查看，故標示為歷史保留測試，不宣稱完全獨立樣本外。"),
       p(class="page-description", "時間順序驗證由封面的一鍵分析同步執行。"),
@@ -3520,6 +3529,9 @@ tabPanel(
             "每檔至少需要 601 筆有效價格：以前 80% 報酬估計，後 20% 留作樣本外測試（切分時至少 120 個交易日）；",
             "仍需 GARCH 估計收斂，且三種方法的 RMSE、MAE、QLIKE 都有效，才算可比較。",
             "這是本程式的資料門檻，不代表統計學上有通用的『足夠樣本數』。"),
+          h4("三種模型的平均誤差｜簡報 17"),
+          textOutput("diag_note"),div(class="table-responsive",tableOutput("err_grid")),
+          p("同一期間、同一欄內越低越好。按有效股票等權平均；兩期樣本可能不同。收斂或診斷正常皆不能保證預測準確。"),
           h4("哪種方法在最多股票上預測誤差較小？"),
           plotOutput("v22_all_qlike_plot", height = "255px"),
           p(class = "v23-howto", tags$strong("這張圖怎麼看？ "),
@@ -3929,7 +3941,9 @@ tabPanel("研究方法",
           div(class = "section-box",
             h2("任一交易日進場，能跑贏 0050 嗎？"),
             p("每日資料更新後預先試算。每個進場日使用前一交易日的資料評分，進場日收盤建倉，並以相同資金和日期比較 0050。兩組都扣除買入成本。"),
-            p("長條圖顯示各持有期間的勝率。固定天數共用同一批進場日；下一季首日的實際持有天數各異。歷史選股使用目前成分股做代理，且相鄰樣本期間重疊。GARCH 沿用最近已完成季度的估計，其他選股分數按日更新。"),
+            p("長條圖顯示各持有期間的勝率。固定天數預設僅比較三期均完成的日期，可切換各期有效樣本；下一季首日的實際持有天數各異。歷史選股使用目前成分股做代理，且相鄰樣本期間重疊。GARCH 沿用最近已完成季度的估計，其他選股分數按日更新。"),
+            radioButtons("entry_sample","固定天數的比較樣本",choices=c("共同有效日"="same","各期有效日"="all"),selected="same",inline=TRUE),
+            p("年度圖與明細沿用樣本選擇。共同有效日排除任何一期缺價的日期；下一季首日獨立計算。"),
             uiOutput("c55_roll_content"),
             h3("各進場年度的勝率"),
             p("依進場日分年，跨年出場仍歸入進場年度。全期間平均勝率為所有跑贏的進場日除以所有有效進場日。年度表使用完整預算範圍，可能包含部分年度。"),
@@ -3944,19 +3958,33 @@ tabPanel("研究方法",
             h2("0010 何時較容易領先或落後？"),
             p("使用正式季度回測，依 0050 同期報酬正負事後分組。領先包含少跌的情況，分組結果為歷史描述。"),
             textOutput("c55_research_span"),
+            plotOutput("scenario_plot",height="205px"),
             div(class="table-responsive", tableOutput("c55_market_scenarios")),
             h3("各情境超額最高與最低的季度"),
             p("個股毛貢獻以期初建倉後持股市值為基準，列影響幅度最大的三檔。整組超額使用扣成本後報酬。"),
             div(class="table-responsive", tableOutput("c55_market_cases")),
             h3("正式持有年度績效"),
             p("以正式成交年度歸組，季報酬複利串接。代表季是當年超額報酬絕對值最大的季度，個股毛貢獻只解釋該季持股損益的一部分。年度可能只涵蓋部分季度。"),
-            div(class="table-responsive", tableOutput("c55_official_annual"))
+            div(class="table-responsive", tableOutput("c55_official_annual")),
+            h3("年度案例與解讀｜簡報 18–23"),
+            p("2022 年可對照升息背景下的金融與電信持股，2023 年觀察 AI 供應鏈，2024 年檢視大型權值股領漲時分散配置的限制。請搭配上表的代表季毛貢獻；事件僅作背景，不能證明因果。"),
+            tags$details(tags$summary("排除特定年度後，結果是否改變？"),
+              p("依成交年度移除季度後，將其餘已扣費報酬複利串接。這是事後敏感度分析，沒有重新模擬空手或跨年交易。"),
+              div(class="table-responsive",tableOutput("omit_year"))),
+            h3("研究結論與限制｜簡報 24–25"),textOutput("study_result"),
+            p("強勢股延續時可能受惠，快速反轉時季度調整可能落後。下跌時領先也可能只是少跌。歷史代理股票池有存活者偏誤，歷史保留期已被檢視，逐日樣本重疊；後續需以實際成分名單和前瞻快照驗證。")
           )),
 tabPanel(
       "公式、資料與限制",
       div(
         class = "section-box",
         h2("研究方法、指標與資料說明"),
+        h3("研究問題與流程｜簡報 3–9、12"),
+        p("能否選出高分股、扣費後是否領先 0050、風險預測是否改善、換一天進場或市場反轉時是否仍領先？"),
+        p("季末資料 → 動能與風險百分位 → 70／30 評分 → 資格門檻 → 同產業最多 3 檔、選 10 檔 → 逆波動度配置 → 下一共同有效交易日收盤換股 → 扣成本比較。"),
+        textOutput("pool_flow"),
+        p("近一年風險指標取 252 筆有效價格，產生 251 筆日對數報酬，以 252 年化。配置示例：年化波動 20% 和 40% 的倒數為 5 和 2.5，套上限前的資金比例為 2 比 1；正式配置單檔上限 20%。"),
+        p("延伸閱讀：Jegadeesh & Titman（1993）動能、Bollerslev（1986）條件波動、Sharpe（1994）風險調整績效。70／30、55／45 與硬性門檻由本研究設定。"),
         tags$details(class = "method-details",
           tags$summary("12. 資料字典與口徑"),
           p("所有計算共用同一份日資料，欄位與用途如下。"),
@@ -4034,7 +4062,7 @@ tabPanel(
         tags$details(class = "method-details",
                      tags$summary("7. 時間序列模型與檢定"),
                      p("為什麼不用 ARIMA 預測報酬（實證）：季報酬 AR(1) 在 50 檔上的平均係數為 -0.030，僅 28% 個股顯著；0050 月報酬 AR(1) 係數 0.0128、t 值 2.16，但 R 平方僅 0.00016。結論是統計顯著但沒有解釋力，因此不以時間序列模型預測報酬。"),
-                     p("定態性（ADF，落後期 4）：log 價格統計量 0.678，大於 5% 臨界值 -2.86，不拒絕單根，為非定態；日對數報酬統計量 -4.55，小於 -2.86，拒絕單根，為定態。因此價格水準不可直接建模，必須用報酬。"),
+                     p("ADF 檢定以存在單根為虛無假設。未拒絕代表證據不足；統計量請看進階診斷。"),
                      p("模型選擇：以 ARIMA(p, 0, q)、p 與 q 為 0 到 2 網格搜尋，依 AIC 與 BIC 排序。若最佳模型與 ARIMA(0,0,0) 的差距極小，代表加入 ARMA 項沒有實質改善。"),
                      p("殘差診斷：Ljung-Box Q(10) 用來看殘差是否仍有自我相關（p 大於 0.05 代表通過）；ARCH-LM(5) 用來檢定殘差平方是否仍有自我相關（p 小於 0.05 代表存在波動叢聚，需要 GARCH）。"),
                      p("動能持續性用相鄰季度的動能排名分做迴歸。係數、樣本數和配適結果請看本頁「進階統計診斷」的動態結果。")
@@ -4113,9 +4141,8 @@ tabPanel(
         ),
         h3("目前資料清單與有效期間"),
         tableOutput("stock_table"),
-        h3("匯入歷史 0050 成分股資料"),
-        p(class="page-description", "CSV 欄位需包含 symbol、effective_from、effective_to；日期格式 YYYY-MM-DD。只使用您提供且通過日期檢查的資料，不會自行補造歷史名單。"),
-        fileInput("c55_membership_upload", "歷史成分股 CSV", accept=".csv"),
+        h3("歷史成分股來源"),
+        p("研究團隊於批次更新前核對名單來源及生效期間。公開頁面只供查閱。"),
         textOutput("c55_membership_status"),
         h3("研究限制"),
         div(class="warning-note", "0050 成分股會隨時間調整；若以目前成分股回溯過去，可能產生存活者偏誤（Survivorship Bias）。此外，所有統計結果都會受到研究期間、資料品質與市場狀態影響。")
@@ -5957,7 +5984,7 @@ rolling_deployment_snapshot <- shiny::reactive({
 
 server <- function(input, output, session) {
   analysis_version <- shiny::reactive({
-    c55_membership_epoch()
+
     list(data = stock_snapshot()$version,
          membership = unname(tools::md5sum("data/0050_membership_history.csv")),
          model = c55_model_id)
@@ -6011,41 +6038,9 @@ server <- function(input, output, session) {
   session$onFlushed(function() {
     if(shiny::isolate(c55_run_all_count())==0L)c55_run_all_count(1L)
   },once=TRUE)
-  c55_membership_epoch <- shiny::reactiveVal(0L)
-  c55_membership_status <- shiny::reactiveVal("尚未匯入歷史成分股資料；回測使用目前股票池作歷史代理。")
   source("c55_simulation.R", local = TRUE)
   source("v5_server.R", local = TRUE)
-
-  output$c55_membership_status <- shiny::renderText(c55_membership_status())
-  shiny::observeEvent(input$c55_membership_upload, {
-    f <- input$c55_membership_upload$datapath
-    shiny::req(length(f)==1L,file.exists(f))
-    tryCatch({
-      x <- utils::read.csv(f,stringsAsFactors=FALSE,colClasses="character",fileEncoding="UTF-8")
-      required <- c("symbol","effective_from","effective_to")
-      if(!all(required%in%names(x)))stop("CSV 必須有 symbol、effective_from、effective_to 三欄。")
-      x <- x[,required,drop=FALSE]
-      x$symbol <- trimws(x$symbol)
-      x$symbol <- ifelse(grepl("^[0-9]{1,4}$",x$symbol),sprintf("%04d",as.integer(x$symbol)),x$symbol)
-      x$effective_from <- as.Date(x$effective_from)
-      x$effective_to <- as.Date(ifelse(is.na(x$effective_to)|!nzchar(x$effective_to),"9999-12-31",x$effective_to))
-      if(anyNA(x$effective_from)||anyNA(x$effective_to)||any(x$effective_from>x$effective_to)||
-         any(!grepl("^[0-9]{4}$",x$symbol)))stop("股票代碼或有效日期格式錯誤。")
-      x<-x[order(x$symbol,x$effective_from),,drop=FALSE]
-      for(sym in unique(x$symbol)) {
-        z<-x[x$symbol==sym,,drop=FALSE]
-        if(nrow(z)>1L&&any(z$effective_from[-1L]<=z$effective_to[-nrow(z)]))
-          stop(paste0("",sym," 的有效期間重疊，請先修正 CSV。"))
-      }
-      dir.create("data",showWarnings=FALSE,recursive=TRUE)
-      target<-"data/0050_membership_history.csv"
-      tmp<-tempfile("membership_",tmpdir="data",fileext=".csv")
-      utils::write.csv(x,tmp,row.names=FALSE,fileEncoding="UTF-8")
-      if(!file.rename(tmp,target)){if(!file.copy(tmp,target,overwrite=TRUE))stop("無法寫入成分股檔案。");unlink(tmp)}
-      c55_membership_epoch(c55_membership_epoch()+1L)
-      c55_membership_status(paste0("已匯入 ",nrow(x)," 筆有效期間，涵蓋 ",length(unique(x$symbol))," 檔股票；請核實來源與生效日。"))
-    },error=function(e)c55_membership_status(paste0("匯入失敗：",conditionMessage(e))))
-  },ignoreInit=TRUE)
+  output$c55_membership_status <- shiny::renderText(v5_bt()$stats$universe_type)
 
   c55_roll_bundle <- shiny::reactive({
     bundle <- rolling_bundle()
@@ -6070,7 +6065,7 @@ server <- function(input, output, session) {
     }))
   }
   yearly_entry <- shiny::reactive({
-    x <- c55_roll_bundle()$annual
+    x <- c55_rolling_yearly(entry_rows())
     shiny::req(input$c55_year_period)
     shiny::validate(shiny::need(NROW(x)>0, "年度結果尚待批次預算。"))
     x[x$period==input$c55_year_period, setdiff(names(x),"period"), drop=FALSE]
@@ -6109,6 +6104,78 @@ server <- function(input, output, session) {
     shiny::validate(shiny::need(!is.null(z$research_summary), "正式研究結果尚待批次預算。"))
     z$research_summary
   })
+  evidence <- shiny::reactive({
+    e <- v5_bt()$evidence
+    shiny::validate(shiny::need(!is.null(e),"此版本的研究統計尚待批次更新。"))
+    e
+  })
+  format_pct <- function(x) sprintf("%.2f%%",100*x)
+  output$pool_flow <- shiny::renderText({
+    z <- evidence()$pools
+    sprintf("正式 %d 季通過評分與風險門檻的候選股每季 %d 至 %d 檔，尚未套用產業限制。",length(z),min(z),max(z))
+  })
+  output$pool_note <- shiny::renderText({
+    e <- evidence()
+    sprintf("參考值 %.2f%% 為各有效季度 10 ÷ 當季合格評分檔數的平均。假設等機率抽取，未模擬產業限制；命中率與 IC 均屬樣本描述。",100*e$random)
+  })
+  output$pair_compare <- shiny::renderTable({
+    b <- v5_bt()$stats
+    e <- evidence()
+    data.frame(項目=c("期末資產（元）","累積報酬","年化報酬","年化波動","最大回撤","Sharpe"),
+      "0010 扣費"=c(format(round(1e6*(1+b$cum)),big.mark=","),format_pct(c(b$cum,b$ann,b$vol,b$mdd)),sprintf("%.2f",b$sharpe)),
+      "0050 持有"=c(format(round(1e6*(1+b$bench_cum)),big.mark=","),format_pct(c(b$bench_cum,b$bench_ann,e$bench_sd,b$bench_daily_mdd)),sprintf("%.2f",e$bench_sharpe)),check.names=FALSE)
+  })
+  output$pair_test <- shiny::renderText({
+    a <- evidence()$paired
+    sprintf("%d 季平均超額 %+.2f pp，95%% 信賴區間 [%+.2f, %+.2f] pp。t = %.3f，雙尾 p = %.4f，單尾 p = %.4f。%s",
+      v5_bt()$stats$n,100*a[1],100*a[5],100*a[6],a[2],a[4],a[3],if(a[4]<.05)"雙尾達 5% 顯著水準。" else "雙尾未達 5% 顯著水準。")
+  })
+  output$sweep_note <- shiny::renderText({
+    x <- evidence()$sweep
+    j <- which.max(x$Sharpe)
+    sprintf("共同 %d 季，70／30 的 Sharpe 為 %.3f。樣本內最高為 %d／%d（%.3f）。固定策略不隨比較結果更改。",v5_bt()$stats$n,x$Sharpe[x$動能==70],x$動能[j],x$風險[j],x$Sharpe[j])
+  })
+  output$sweep_line <- shiny::renderPlot({
+    x <- evidence()$sweep
+    ggplot2::ggplot(x,ggplot2::aes(動能,Sharpe)) + ggplot2::geom_line(colour="#24688e",linewidth=1) +
+      ggplot2::geom_point(colour="#24688e") + ggplot2::geom_point(data=x[x$動能==70,],colour="#cc6919",size=4) +
+      ggplot2::scale_x_continuous(breaks=c(0,20,40,60,70,80,100)) +
+      ggplot2::labs(x="動能占比（%）｜橘點為 70／30",y="扣費後 Sharpe") + ggplot2::theme_minimal()
+  })
+  output$sweep_table <- shiny::renderTable({
+    x <- evidence()$sweep
+    x[["配置"]] <- paste(x$動能,x$風險,sep="/")
+    for(n in c(3:6,8:9)) x[[n]] <- format_pct(x[[n]])
+    x[,c(10,7,3:6,8,9)]
+  },digits=4)
+  output$omit_year <- shiny::renderTable({
+    x <- evidence()$omit
+    for(n in 3:5) x[[n]] <- format_pct(x[[n]])
+    x
+  },digits=0)
+  output$scenario_plot <- shiny::renderPlot({
+    x <- quarter_research()$scenarios
+    ggplot2::ggplot(x,ggplot2::aes(市場情境,勝率)) + ggplot2::geom_col(fill="#267887",width=.52) +
+      ggplot2::geom_text(ggplot2::aes(label=sprintf("%.1f%% (%d/%d)",100*勝率,領先季數,完整季數)),vjust=-.4) +
+      ggplot2::scale_y_continuous(limits=c(0,1.12),breaks=c(0,.5,1),labels=c("0%","50%","100%")) +
+      ggplot2::labs(x=NULL,y="0010 領先比例") + ggplot2::theme_minimal()
+  })
+  output$study_result <- shiny::renderText({
+    b <- v5_bt()
+    sprintf("正式 %d 季中有 %d 季領先，平均 IC %.3f，高低分組平均差 %+.2f pp。排名相關程度與投資組合報酬衡量不同問題。",nrow(b$quarters),sum(b$quarters$超額>0),b$stats$ic,100*b$stats$spread)
+  })
+  output$diag_note <- shiny::renderText({
+    g <- v5_gall()
+    sprintf("成分股診斷共 %d 檔，收斂 %d 檔，狀態正常 %d 檔。下表列各期可比較檔數，誤差指標按原始精度比較。",nrow(g),sum(g$converged %in% TRUE),sum(g$status=="正常",na.rm=TRUE))
+  })
+  output$err_grid <- shiny::renderTable({
+    z <- v22_all_oos()
+    a <- z$avg
+    h <- z$horizon_avg
+    shiny::req(nrow(a)>0,nrow(h)>0)
+    rbind(data.frame(期間="單日",模型=a$模型,檔數=nrow(z$valid),RMSE=a$平均RMSE,MAE=a$平均MAE,QLIKE=a$平均QLIKE),
+      data.frame(期間="63 日",模型=h$模型,檔數=as.integer(table(z$horizon$模型)[as.character(h$模型)]),h[,c("RMSE","MAE","QLIKE")]))
+  },digits=5)
   output$c55_research_span <- shiny::renderText({
     z <- quarter_research()
     paste("正式持有期間", z$start, "至", z$end)
@@ -6146,8 +6213,16 @@ server <- function(input, output, session) {
       tableOutput("c55_roll_summary")
     )
   })
-  c55_rolling <- shiny::reactive({
+  entry_rows <- shiny::reactive({
     rows <- c55_roll_bundle()$rows
+    if(identical(input$entry_sample,"all")) return(rows)
+    fixed <- rows$期間 %in% c("21","42","63")
+    ok <- rows[fixed & rows$狀態=="完成" & is.finite(rows$超額報酬),]
+    shared <- Reduce(intersect,lapply(c("21","42","63"),function(k) as.character(ok$進場日[ok$期間==k])))
+    rows[!fixed | as.character(rows$進場日)%in%shared,,drop=FALSE]
+  })
+  c55_rolling <- shiny::reactive({
+    rows <- entry_rows()
     dates <- input$c55_roll_dates
     if (length(dates) == 2L && all(!is.na(dates))) {
       rows <- rows[rows$進場日 >= dates[1] & rows$進場日 <= dates[2], , drop = FALSE]
@@ -6164,7 +6239,7 @@ server <- function(input, output, session) {
       spread <- complete$超額報酬
       n <- length(spread)
       data.frame(期間 = factor(labels[i], levels = labels), 進場日數 = nrow(period),
-        完整樣本 = n, 未完成 = nrow(period) - n, 跑贏 = sum(spread > 1e-10),
+        完整樣本 = n, 未完成或無效 = nrow(period) - n, 跑贏 = sum(spread > 1e-10),
         持平 = sum(abs(spread) <= 1e-10), 跑輸 = sum(spread < -1e-10),
         勝率 = if (n) mean(spread > 1e-10) else NA_real_,
         平均持有交易日 = if (n) mean(complete$持有交易日) else NA_real_,
@@ -7168,11 +7243,11 @@ shiny::observeEvent(c51_quarters(), {
                      "最近 4 個完整季度"="recent4",
                      "最近 8 個完整季度"="recent8", opts)
   valid_scope <- c("all", "recent4", "recent8", q$c51_key)
-  # 選單互不影響：更新季別清單時，保留使用者的選擇；首次開站三者皆為最新完整季。
+  # 選單互不影響：更新季別清單時，保留使用者的選擇；首次開站績效與曲線呈現全期，日報酬呈現最新季。
   shiny::updateSelectInput(session, "c53_stats_quarter", choices=opts_extended,
-    selected=if(length(old_stats)==1L && !is.na(old_stats) && old_stats %in% valid_scope) old_stats else latest)
+    selected=if(length(old_stats)==1L && !is.na(old_stats) && old_stats %in% valid_scope) old_stats else "all")
   shiny::updateSelectInput(session, "c51_curve_scope", choices=opts_extended,
-    selected=if(length(old_curve)==1L && !is.na(old_curve) && old_curve %in% valid_scope) old_curve else latest)
+    selected=if(length(old_curve)==1L && !is.na(old_curve) && old_curve %in% valid_scope) old_curve else "all")
   shiny::updateSelectInput(session, "c51_daily_quarter", choices=opts,
     selected=if(length(old_daily)==1L && !is.na(old_daily) && old_daily %in% q$c51_key) old_daily else latest)
 }, ignoreInit=FALSE)
@@ -16400,7 +16475,7 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
     adf_txt <- function(a) {
       if (is.null(a)) return("—")
       paste0(f(a$stat), "  →  ",
-             if (isTRUE(a$reject5)) "拒絕單根（定態）" else "不拒絕單根（非定態）")
+             if (isTRUE(a$reject5)) "拒絕單根（定態）" else "未拒絕單根假設（證據不足）")
     }
 
     rows <- c(

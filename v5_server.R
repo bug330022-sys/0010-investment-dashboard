@@ -58,19 +58,15 @@
         ifelse(is.finite(s$ic), sprintf("%.3f", s$ic), "—"),
         ifelse(is.finite(s$hit), sprintf("%.1f%%", s$hit * 100), "—"),
         ifelse(is.finite(s$win), sprintf("%.1f%%", s$win * 100), "—"),
-        ifelse(is.finite(s$spread), sprintf("%+.2f%%", s$spread * 100), "—")
+        ifelse(is.finite(s$spread), sprintf("%+.2f pp", s$spread * 100), "—")
       ),
-      對照基準 = c("0（無排序能力）", "20%（隨機選 10 檔的期望值）", "50%", "0"),
-      判讀 = c(
-        ifelse(!is.finite(s$ic), "—",
-               ifelse(s$ic >= 0.05, "有正向排序能力",
-                      ifelse(s$ic > 0, "弱正向", "無明顯能力"))),
-        ifelse(!is.finite(s$hit), "—",
-               ifelse(s$hit > 0.30, "明顯高於隨機",
-                      ifelse(s$hit > 0.20, "略高於隨機", "接近隨機"))),
-        ifelse(s$win > 0.5, "多數季度贏大盤", "未過半"),
-        ifelse(is.finite(s$spread) && s$spread > 0, "高分組確實較好", "低分組反而較好")
-      ),
+      對照基準 = c("0（無單調關係）",
+        if(length(r$evidence$random)) sprintf("隨機等機率抽取 %.2f%%",100*r$evidence$random) else "待預算",
+        "50%（過半參考）","0 pp"),
+      判讀 = c(sprintf("IC 為正 %d／%d 季",sum(r$quarters$IC>0,na.rm=TRUE),sum(is.finite(r$quarters$IC))),
+        "比較事前選入與事後前十名的重疊",
+        sprintf("領先 %d／%d 季",sum(r$quarters$超額>0),s$n),
+        sprintf("高分組領先 %d／%d 季",sum(r$quarters$Spread>0,na.rm=TRUE),sum(is.finite(r$quarters$Spread)))),
       check.names = FALSE, stringsAsFactors = FALSE
     )
   }, striped = TRUE, bordered = TRUE, hover = TRUE)
