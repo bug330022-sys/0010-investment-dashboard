@@ -3894,7 +3894,9 @@ tabPanel(
         # 所有產業
         # ========================================================
         
-        h3("所有產業綜合比較"),
+        h3("所有產業與 0050 綜合比較"),
+        p(class="page-description","深藍色代表 0050 ETF 基準。各產業取當天有效成分股的平均對數報酬，0050 使用自身調整後價格。三圖採共同交易日期，以區間首個共同收盤價為起點。"),
+        textOutput("industry_common_period"),
         
         h4("產業累積報酬比較"),
         
@@ -3910,6 +3912,7 @@ tabPanel(
         ),
         
         h4("產業報酬與風險"),
+        p("深藍菱形為 0050。水平虛線以上代表年化報酬較高，垂直虛線左側代表年化波動較低。"),
         
         plotOutput(
           "industry_all_risk_return_chart",
@@ -12742,39 +12745,41 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
   # 所有產業綜合比較
   # ==========================================================
   
-  all_industry_daily <- reactive({
-    
-    data() %>%
-      filter(
-        symbol %in%
-          stock_info$symbol,
-        date >= analysis_range()[1],
-        date <= analysis_range()[2],
-        is.finite(log_return)
-      ) %>%
-      group_by(
-        industry_group,
-        date
-      ) %>%
-      summarise(
-        log_return =
-          mean(
-            log_return,
-            na.rm = TRUE
-          ),
-        .groups = "drop"
-      ) %>%
-      arrange(
-        industry_group,
-        date
-      )
-    
+  benchmark <- "0050 ETF"
+  comparison_colors <- c(industry_colors, "0050 ETF"="#102E59")
+  # Align price endpoints before computing returns, including gaps in the panel.
+  industry_panel <- reactive({
+    bounds <- analysis_range()
+    px <- data() %>%
+      filter(symbol %in% c(stock_info$symbol,"0050"),date>=bounds[1],date<=bounds[2],
+             is.finite(adjusted),adjusted>0) %>%
+      mutate(series=ifelse(symbol=="0050",benchmark,as.character(industry_group))) %>%
+      filter(series %in% names(comparison_colors))
+    groups <- unique(px$series)
+    validate(need(benchmark %in% groups && length(groups)>1,"區間內缺少產業或 0050 報價。"))
+    common <- px %>% group_by(date) %>% summarise(k=n_distinct(series),.groups="drop") %>%
+      filter(k==length(groups)) %>% arrange(date) %>% pull(date)
+    validate(need(length(common)>=3,"至少需要三個共同交易日。"))
+    daily <- px %>% filter(date %in% common) %>% arrange(symbol,date) %>%
+      mutate(idx=match(date,common)) %>% group_by(symbol) %>%
+      mutate(r=ifelse(idx-dplyr::lag(idx)==1,log(adjusted/dplyr::lag(adjusted)),NA_real_)) %>%
+      ungroup() %>% filter(is.finite(r)) %>%
+      group_by(industry_group=series,date) %>% summarise(log_return=mean(r),.groups="drop")
+    validate(need(nrow(daily)==length(groups)*(length(common)-1L),"部分產業缺少連續報價，請調整期間。"))
+    list(rows=daily,dates=common)
   })
-  
-  
+  all_industry_daily <- reactive(industry_panel()$rows)
+  output$industry_common_period <- renderText({
+    d <- industry_panel()$dates
+    paste0(min(d)," 至 ",max(d),"｜每組 ",length(d)-1L," 筆報酬｜僅 0050 有報價的日期不單獨計入。")
+  })
+
   output$industry_all_cumulative_chart <- renderPlot({
     
-    x <- all_industry_daily() %>%
+    daily <- all_industry_daily()
+    base <- data.frame(industry_group=unique(daily$industry_group),
+                       date=industry_panel()$dates[1],log_return=0)
+    x <- bind_rows(base,daily) %>%
       group_by(
         industry_group
       ) %>%
@@ -12806,21 +12811,20 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
         linetype = "dashed"
       ) +
       
-      geom_line(
-        linewidth = 0.9
-      ) +
+      geom_line(data=x[x$industry_group!=benchmark,],linewidth = 0.85) +
+      geom_line(data=x[x$industry_group==benchmark,],linewidth=1.45,linetype="longdash") +
       
       scale_color_manual(
         values =
-          industry_colors
+          comparison_colors
       ) +
       
       labs(
         title =
-          "所有產業累積報酬比較",
+          "產業與 0050 累積報酬",
         x = "日期",
         y = "累積報酬率",
-        color = "產業"
+        color = NULL
       ) +
       
       scale_y_continuous(
@@ -12857,13 +12861,10 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
   
   output$industry_all_distribution_ui <- renderUI({
     
-    industries <-
-      sort(
-        unique(
-          all_industry_daily()$industry_group
-        )
-      )
-    
+    daily <- all_industry_daily()
+    validate(need(length(unique(daily$date))>10,"分布圖至少需要 11 筆共同報酬。"))
+    industries <- c(benchmark,sort(setdiff(unique(daily$industry_group),benchmark)))
+    extent <- max(abs(daily$log_return),0.001)
     lapply(
       
       seq(
@@ -12913,7 +12914,7 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
                   )
                   
                   col <-
-                    industry_colors[ind]
+                    comparison_colors[ind]
                   
                   light <-
                     adjustcolor(
@@ -12953,18 +12954,19 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
                             density
                           )
                       ),
-                      bins = 40,
+                      binwidth = extent/20, center=0,
                       fill = light,
                       color = edge
                     ) +
                     
                     labs(
                       title = ind,
-                      x = "平均日對數報酬率",
+                      x = "日對數報酬率",
                       y = "密度"
                     ) +
                     
                     scale_x_continuous(
+                      limits=c(-extent*1.05,extent*1.05),
                       labels = function(z) {
                         paste0(
                           round(
@@ -13087,25 +13089,26 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
         linetype = "dashed"
       ) +
       
-      geom_point(
-        size = 4
-      ) +
+      geom_vline(xintercept=x$annual_volatility[x$industry_group==benchmark],colour="#102E59",linetype="dotted") +
+      geom_hline(yintercept=x$annual_return[x$industry_group==benchmark],colour="#102E59",linetype="dotted") +
+      geom_point(size=4) +
+      geom_point(data=x[x$industry_group==benchmark,],shape=18,size=7) +
       
       geom_text(
-        vjust = -0.8
+        vjust = -0.8, check_overlap=TRUE
       ) +
       
       scale_color_manual(
         values =
-          industry_colors
+          comparison_colors
       ) +
       
       labs(
         title =
-          "所有產業報酬與風險比較",
+          "產業與 0050 報酬風險比較",
         x = "年化波動度",
         y = "年化報酬率",
-        color = "產業"
+        color = NULL
       ) +
       
       scale_x_continuous(
