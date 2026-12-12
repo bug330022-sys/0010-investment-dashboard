@@ -4880,7 +4880,7 @@
   },
   "files": {
     "app.R": {
-      "checksum": "0c9b44e2eedbe6ca794be1d1e762f358"
+      "checksum": "594ae6d8618f522a5e08b21c167aab2f"
     },
     "c55_daily_snapshot.R": {
       "checksum": "d7525a9f36dd52cfaf4a9156f97ce81e"
@@ -4889,13 +4889,13 @@
       "checksum": "bdec1bc416dcde7efe6e9121bc0b9205"
     },
     "data/c55_analysis_precomputed.rds": {
-      "checksum": "f2e07527ee009ae75a47872d43950862"
+      "checksum": "6f7e1f42239f885db64caa2f35de1c08"
     },
     "data/c55_backtest_precomputed.rds": {
       "checksum": "973cde36c702b1d7b5befcf82f4d2ea8"
     },
     "data/c55_rolling_precomputed.rds": {
-      "checksum": "b618f7b64cd035440c40eb5f755e69dd"
+      "checksum": "ff1ee9f168f3df7b1c5d85746bdf26cf"
     },
     "data/daily_selection_snapshots.csv": {
       "checksum": "cf509b9ebe295c25c4a82115e1d63899"
@@ -4943,7 +4943,7 @@
       "checksum": "4a67644b0640ce4f1b192efac377f83f"
     },
     "v5_server.R": {
-      "checksum": "34284521bde58a3a84c07adaef4a5941"
+      "checksum": "ce20a39c81fc2e2f566c48c517a68396"
     },
     "www/c40_dark_theme.css": {
       "checksum": "e83fb6801b1d09dbe26a38974e32a9f0"
@@ -4973,7 +4973,7 @@
       "checksum": "0a4697e1f5b8837b6c9b433d3d1fbd65"
     },
     "www/c49_header_run_and_diagnostics.css": {
-      "checksum": "05f2d2612f7dd9c167f77d4c209393cc"
+      "checksum": "5b2c9f35bb19bf1425e3af5c9082658f"
     },
     "www/c51_quarter_picker.css": {
       "checksum": "057470aedd605e644d482c14e23d3646"

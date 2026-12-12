@@ -2,7 +2,6 @@
 options(shiny.testmode = TRUE, c55.batch_precompute = TRUE)
 app <- source("app.R", encoding = "UTF-8")$value
 shiny::testServer(app, {
-  c55_run_all_count(1L)
   version <- analysis_version()
   results <- list()
   if (identical(Sys.getenv("C55_PRECOMPUTE_FIGURES_ONLY"), "1")) {
@@ -18,6 +17,17 @@ shiny::testServer(app, {
       result <- job$run()
       if (is.null(result)) stop("No result for ", name)
       results[[analysis_key(name, job$settings())]] <- result
+    }
+  }
+  # Pre-warm both selectors so switching periods needs no interactive fit.
+  for (window in c(500L, 1500L)) {
+    session$setInputs(g21_all_window = window, g10_window = window)
+    for (name in c("g10_store","v5_gall")) {
+      job <- c55_batch_jobs[[name]]
+      stopifnot(identical(job$settings(),window))
+      key <- analysis_key(name,window)
+      if (is.null(results[[key]])) results[[key]] <- job$run()
+      stopifnot(NROW(results[[key]]) > 0)
     }
   }
   prices <- data()

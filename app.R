@@ -457,8 +457,6 @@ nearest_date <- function(
   ]
 }
 
-
-
 # ============================================================
 # 3-1. 統計評分與風險共用函數（融合版新增）
 # ============================================================
@@ -2845,14 +2843,8 @@ ui <- fluidPage(
       class = "hero-badge",
       "統計研究｜非投資建議｜資料更新至：",
       textOutput("header_latest_date", inline = TRUE)
-    ),
-    # The shared C55 action is kept in the page header for access from every tab.
-    div(class = "c49-head-controls",
-      div(class = "c49-run-group",
-        actionButton("c55_run_all", "一鍵完成全部分析", class = "btn-primary c49-run-button"),
-        uiOutput("c55_run_all_status")
-      )
     )
+
   ),
   
   
@@ -3225,7 +3217,7 @@ tabPanel(
             "季度策略回測",
             div(class = "g18-panel",
               h3("0010 季度再平衡回測"),
-              tags$details(tags$summary("全期雙方績效與配對檢定｜簡報 14、25"),
+              tags$details(tags$summary("全期雙方績效與配對檢定"),
                 p("以 100 萬元起算。0010 扣除模擬交易成本，0050 以還原價格買入持有，未另扣投資人交易費用。"),
                 div(class="table-responsive",tableOutput("pair_compare")),textOutput("pair_test"),
                 p("以每季 0010 減 0050 的報酬差檢定平均是否為零。單尾僅適用於事先設定優於基準的假設。一般 t 檢定假定季度差值相互獨立，未校正時間相關及多重試驗。")) ,
@@ -3273,8 +3265,8 @@ tabPanel(
   div(class="section-box v25-valid-rank",
       h2("01｜歷史選股有效性｜選出來的股票，後來真的表現比較好嗎？"),
       p(class="page-description", "比較歷史評分日選出的 0010 股票，與同一期其他可比較成分股的未來實際報酬名次。這不是拿已知漲幅回頭選股。"),
-      div(class="v25-method-hint", "先在『季度策略回測』按下執行；再回到這裡選擇歷史季度。評分只使用該評分日之前的資料，報酬從下一交易日的成交價算至該季出場日。"),
-      selectInput("v25_rank_quarter", "選擇要驗證的歷史評分季度", choices=c("請先執行季度策略回測"=""), width="100%"),
+      div(class="v25-method-hint", "選擇歷史季度即可查看排名。評分只使用該評分日之前的資料，報酬從下一交易日的成交價算至該季出場日。"),
+      selectInput("v25_rank_quarter", "選擇要驗證的歷史評分季度", choices=c("正在載入歷史季度"=""), width="100%"),
       uiOutput("v25_rank_status"),
       uiOutput("v25_rank_summary"),
       h3("本季入選股票｜實際報酬相對排名"),
@@ -3341,13 +3333,13 @@ div(
                 "IC 為當期分數與未來 63 日報酬的 Spearman 相關；Top10 − Bottom10 依當期評分排序，不使用未來報酬挑選 Bottom10。",
                 tags$br(),
                 "正式季度策略每季使用評分日以前資料估計 GARCH；估計失敗才明示採中性 50 分備援。歷史樣本仍依目前 0050 成分股代理池，存在存活者偏誤。"),
-      h3("正式策略的 21 組配置比較｜簡報 10–11"),
-      p("每次只改動能與風險的評分占比。沿用逐季 GARCH、逆波動度、單檔 20% 上限及交易成本。與上方等權訊號、簡報舊版 37 季中性 GARCH 試算分開解讀。"),
+      h3("正式策略的 21 組配置比較"),
+      p("每次只改動能與風險的評分占比。沿用逐季 GARCH、逆波動度、單檔 20% 上限及交易成本。上方比較等權選股訊號，這裡比較扣除成本後的投資組合。"),
       textOutput("sweep_note"),plotOutput("sweep_line",height="285px"),
       tags$details(tags$summary("查看全部比例及風險指標"),div(class="table-responsive",tableOutput("sweep_table"))),
       h3("04｜策略時間順序驗證（固定 70／30 與季度規則）"),
       p(class="page-description", "以 2022-01-01 作歷史分界：開發參考期只納入出場日早於分界的完整季度；後段保留測試只納入成交日不早於分界的完整季度。跨越分界的持有季單獨排除並計數。參數不依測試期績效調整。這段歷史資料已在本研究中查看，故標示為歷史保留測試，不宣稱完全獨立樣本外。"),
-      p(class="page-description", "時間順序驗證由封面的一鍵分析同步執行。"),
+
       uiOutput("c55_oos_meta"),
       div(class="g18-table-wrap",tableOutput("c55_oos_table")),
       p(class="page-description", "未來前瞻驗證另依更新流程每日保存選股快照；歷史重算不會冒充當時實際保存的訊號。前瞻樣本需在快照產生後等待未來報酬成熟，再另行評估。"),
@@ -3469,7 +3461,7 @@ tabPanel(
                                   "近 6 年（1,500 個交易日）" = 1500),
                       selected = 1000, width = "100%")),
                   div(class = "g21-run-action",
-                    span(class="g21-run-note", "全體 GARCH 估計由封面的一鍵分析執行。"))
+                    span(class="g21-run-note", "切換期間後，圖表與排名會自動更新。"))
                 ),
                 div(class = "g21-setup-cards",
                   div(class = "g21-setup-card",
@@ -3519,8 +3511,8 @@ tabPanel(
           p(class = "v22-desc",
             "比較目前 0050 成分股在樣本外期間的預測表現，觀察哪種方法在更多股票上誤差較小。"),
           div(class = "v22-controls",
-            span(class="v22-note", "全體樣本外比較由封面的一鍵分析執行。"),
-            span(class = "v22-note", "按下後才執行；切換單檔股票不會重跑全體。")),
+            span(class="v22-note", "切換單檔股票時，全體比較結果維持不變。")),
+
           uiOutput("v22_all_status"),
           uiOutput("v22_all_kpis"),
           p(class = "v23-sample-note",
@@ -3529,7 +3521,7 @@ tabPanel(
             "每檔至少需要 601 筆有效價格：以前 80% 報酬估計，後 20% 留作樣本外測試（切分時至少 120 個交易日）；",
             "仍需 GARCH 估計收斂，且三種方法的 RMSE、MAE、QLIKE 都有效，才算可比較。",
             "這是本程式的資料門檻，不代表統計學上有通用的『足夠樣本數』。"),
-          h4("三種模型的平均誤差｜簡報 17"),
+          h4("三種模型的平均誤差"),
           textOutput("diag_note"),div(class="table-responsive",tableOutput("err_grid")),
           p("同一期間、同一欄內越低越好。按有效股票等權平均；兩期樣本可能不同。收斂或診斷正常皆不能保證預測準確。"),
           h4("哪種方法在最多股票上預測誤差較小？"),
@@ -3966,12 +3958,12 @@ tabPanel("研究方法",
             h3("正式持有年度績效"),
             p("以正式成交年度歸組，季報酬複利串接。代表季是當年超額報酬絕對值最大的季度，個股毛貢獻只解釋該季持股損益的一部分。年度可能只涵蓋部分季度。"),
             div(class="table-responsive", tableOutput("c55_official_annual")),
-            h3("年度案例與解讀｜簡報 18–23"),
+            h3("年度案例與解讀"),
             p("2022 年可對照升息背景下的金融與電信持股，2023 年觀察 AI 供應鏈，2024 年檢視大型權值股領漲時分散配置的限制。請搭配上表的代表季毛貢獻；事件僅作背景，不能證明因果。"),
             tags$details(tags$summary("排除特定年度後，結果是否改變？"),
               p("依成交年度移除季度後，將其餘已扣費報酬複利串接。這是事後敏感度分析，沒有重新模擬空手或跨年交易。"),
               div(class="table-responsive",tableOutput("omit_year"))),
-            h3("研究結論與限制｜簡報 24–25"),textOutput("study_result"),
+            h3("研究結論與限制"),textOutput("study_result"),
             p("強勢股延續時可能受惠，快速反轉時季度調整可能落後。下跌時領先也可能只是少跌。歷史代理股票池有存活者偏誤，歷史保留期已被檢視，逐日樣本重疊；後續需以實際成分名單和前瞻快照驗證。")
           )),
 tabPanel(
@@ -3979,7 +3971,7 @@ tabPanel(
       div(
         class = "section-box",
         h2("研究方法、指標與資料說明"),
-        h3("研究問題與流程｜簡報 3–9、12"),
+        h3("研究問題與流程"),
         p("能否選出高分股、扣費後是否領先 0050、風險預測是否改善、換一天進場或市場反轉時是否仍領先？"),
         p("季末資料 → 動能與風險百分位 → 70／30 評分 → 資格門檻 → 同產業最多 3 檔、選 10 檔 → 逆波動度配置 → 下一共同有效交易日收盤換股 → 扣成本比較。"),
         textOutput("pool_flow"),
@@ -4004,8 +3996,8 @@ tabPanel(
           tags$summary("13. EWMA 與 GARCH 的差別"),
           p("EWMA 是 GARCH 家族的特例：ω = 0 且 α + β = 1（IGARCH）。優點是不需估計參數、完全不使用未來資料；缺點是沒有均值回歸。"),
           p("GARCH(1,1) 允許 α + β < 1，因此預測會隨時間收斂到長期平均波動，適合前瞻預測。"),
-          p("本研究的用法：歷史季度回測採 EWMA（λ = 0.94），因為不需要每季重新估計；當期最新一期採完整 GARCH(1,1) 最大概似估計。"),
-          p("因此報告不可把整段歷史回測稱為「完整 GARCH 回測」。正確寫法：「歷史回測以 EWMA 估計波動；當期預測採 GARCH(1,1)」。")
+          p("正式回測按歷史評分日估計 GARCH，估計失敗時該項採中性 50 分。EWMA 用於預測誤差比較。")
+
         ),
 
 
@@ -4168,9 +4160,9 @@ h3(class = "v15-more-title", "完整統計資料"),
               "Ljung-Box 檢查殘差自相關，ARCH-LM 檢查是否還留有波動叢聚。",
               "p 值較小（例如不大於 0.05）表示模型可能未充分捕捉資料特徵；p 值較大不能證明模型一定準。"),
             h4("全部成分股：GARCH 收斂狀況"),
-            p(class = "v15-plain-note", "此項需要手動執行，完成後才顯示全體結果。"),
+
             fluidRow(
-              column(6, span(class="v15-window-note", "全體收斂檢查由封面的一鍵分析執行。")),
+              column(6, span(class="v15-window-note", "依所選估計期間自動更新。")),
               column(6, div(class = "v15-window-note", "估計視窗與「模型驗證 → GARCH 波動預測 → 單檔預測」相同"))
             ),
             tableOutput("v5_gall_summary"),
@@ -4193,7 +4185,7 @@ h3(class = "v15-more-title", "完整統計資料"),
                                     selected = "2330")),
               column(4, div(class = "v15-window-note", strong("樣本："),
                             textOutput("v4ts_n", inline = TRUE))),
-              column(4, span(class="v15-window-note", "動能持續性由封面的一鍵分析執行。"))
+              column(4, span(class="v15-window-note", "使用歷史季度資料。"))
             ),
             p(class = "v15-plain-note", "時間序列檢定標的可獨立選擇，不會改動上方 GARCH 預測比較的股票。"),
             p(class = "v23-howto", tags$strong("這裡的樣本 n 是什麼？ "),
@@ -5995,22 +5987,16 @@ server <- function(input, output, session) {
     if (identical(bundle$version, version)) bundle$results else NULL
   })
   analysis_key <- function(name, settings) digest::digest(list(name, settings))
-  manual_analysis <- function() isTRUE(getOption("c55.batch_precompute")) ||
-    isTRUE(input$c55_run_all > 0L)
-  cached_analysis <- function(name, settings, calculate, refresh = function() NULL) {
-    result <- shiny::bindCache(shiny::reactive({
+  # Lazy and versioned: only an output consuming this setting requests work.
+  cached_analysis <- function(name, settings, calculate) {
+    shiny::bindCache(shiny::reactive({
       key <- analysis_key(name, settings())
       entry <- precomputed()[[key]]
       if (!is.null(entry)) return(entry)
-      shiny::validate(shiny::need(manual_analysis() || isTRUE(refresh() > 0L),
-        "這組設定的預算結果尚未就緒。可等批次更新，或手動執行。"))
       calculate()
-    }), name, settings(), analysis_version(), manual_analysis(),
-      isTRUE(refresh() > 0L), cache = "app")
-    shiny::bindEvent(result, {
-      if (c55_run_all_count() > 0L) list(c55_run_all_count(), refresh())
-    })
+    }), name, settings(), analysis_version(), cache = "app")
   }
+
   estimate_window <- function(value) {
     n <- suppressWarnings(as.integer(value))
     if (length(n) == 1L && n %in% c(500L, 1000L, 1500L)) n else 1000L
@@ -6027,17 +6013,6 @@ server <- function(input, output, session) {
     shiny::updateTabsetPanel(session, "main_tabs", selected = "0010 組合")
   })
 
-  c55_run_all_count <- shiny::reactiveVal(0L)
-  c55_run_all_status <- shiny::reactiveVal("進站直接讀取已完成的分析。更改設定後可手動更新。")
-  shiny::observeEvent(input$c55_run_all, {
-    c55_run_all_count(c55_run_all_count()+1L)
-  },ignoreInit=TRUE)
-  output$c55_run_all_status <- shiny::renderUI({
-    tags$div(class="time-info",c55_run_all_status())
-  })
-  session$onFlushed(function() {
-    if(shiny::isolate(c55_run_all_count())==0L)c55_run_all_count(1L)
-  },once=TRUE)
   source("c55_simulation.R", local = TRUE)
   source("v5_server.R", local = TRUE)
   output$c55_membership_status <- shiny::renderText(v5_bt()$stats$universe_type)
@@ -6335,8 +6310,8 @@ server <- function(input, output, session) {
   })
 
   output$v25_rank_status <- shiny::renderUI({
-    if (c55_run_all_count() < 1L)
-      return(tags$p(class="v25-method-hint", "尚未執行季度回測。請先到『季度策略回測』按下執行，再選擇一季查看實際報酬排名。"))
+
+
     if (!shiny::isTruthy(input$v25_rank_quarter))
       return(tags$p(class="v25-method-hint", "回測完成後即可選擇歷史評分日。"))
     z <- v25_rank_result()
@@ -6393,7 +6368,7 @@ server <- function(input, output, session) {
     })
 
 
-  # v22：全體樣本外誤差比較。沿用 v5_garch_oos()；按鈕觸發，結果在同一工作階段快取。
+  # v22：全體樣本外誤差比較。沿用 v5_garch_oos()；依資料版本快取。
   v22_all_oos <- cached_analysis("v22_all_oos", function() NULL, function() {
     d <- as.data.frame(data())
     d <- d[d$symbol %in% stock_info$symbol &
@@ -6482,7 +6457,7 @@ server <- function(input, output, session) {
   output$v22_all_status <- shiny::renderUI({
     z <- v22_all_oos()
     if (is.null(z)) return(tags$div(class = "v22-all-note",
-      "尚未執行全體樣本外比較。點擊上方按鈕後，才會對各檔股票進行估計與測試。"))
+      "目前沒有可用的樣本外比較結果。"))
     if (!nrow(z$valid)) return(tags$div(class = "v22-all-note",
       "本次沒有可用的完整比較結果。請檢查個股資料長度與模型收斂狀態。"))
     tags$p(class = "v22-note", paste0("本次有效比較 ", nrow(z$valid),
@@ -7065,8 +7040,8 @@ server <- function(input, output, session) {
   })
 
   output$rank_lab_history_status <- shiny::renderText({
-    if (c55_run_all_count() == 0L)
-      return("尚未執行歷史比較；可先調整滑桿觀察當期排名。")
+
+
     h <- rank_lab_history()
     shiny::req(!is.null(h))
     paste0(nrow(h$summary), " 組｜共同評分日 ", h$from, " ～ ", h$to,
@@ -7096,7 +7071,7 @@ server <- function(input, output, session) {
       c40_theme_minimal()
   })
   output$rank_lab_history_table <- shiny::renderTable({
-    if (c55_run_all_count() == 0L) return(NULL)
+
     h <- rank_lab_history()
     shiny::req(!is.null(h))
     t <- h$summary
@@ -7180,7 +7155,7 @@ output$c49_home_curve_view <- shiny::renderUI({
       tags$strong("歷史績效尚未產生"),
       p("網站已嘗試建立歷史季度策略；資料或選股條件未通過檢查。"),
       div(class="c49-history-reason", textOutput("c49_full_failure", inline = TRUE)),
-      p(class="c49-history-help", "請核對上方原因與資料來源；修正後可按頁首『重新執行季度回測』。不會拿現在十檔股票的回溯試算取代歷史策略。")
+      p(class="c49-history-help", "請核對上方原因與資料來源。不會拿現在十檔股票的回溯試算取代歷史策略。")
     ))
   }
   div(class = "c44-chart-frame c44-curve-frame",
@@ -15090,11 +15065,8 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
   })
 
   # ----------------------------------------------------------
-  # 2. 全成分股 GARCH 表（按鈕觸發 + 快取）
-  # ----------------------------------------------------------
-  
-  # 全體 GARCH 與單檔各自選擇估計視窗；結果附帶「上次實際使用」的設定。
-  g21_all_run_meta <- shiny::reactiveVal(NULL)
+  # 全體 GARCH 依估計視窗切換，與單檔設定分開。
+
   g21_window_name <- function(n) {
     switch(as.character(n), `500` = "近 2 年", `1000` = "近 4 年",
            `1500` = "近 6 年", paste0(n, " 個交易日"))
@@ -15107,23 +15079,13 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
   })
 
   output$g21_all_status <- shiny::renderUI({
-    meta <- g21_all_run_meta()
+    n <- all_window()
     g <- g10_store()
-    if (is.null(meta)) {
-      return(tags$div(class = "g21-status g21-status-empty",
-        "尚未估計：請選擇歷史資料期間，再按「執行全體 GARCH 估計」。"))
-    }
-    chosen <- suppressWarnings(as.integer(input$g21_all_window))
-    was <- g21_window_name(meta$window)
-    if (length(chosen) != 1L || !is.finite(chosen) || chosen != meta$window) {
-      return(tags$div(class = "g21-status g21-status-pending",
-        paste0("你已更改估計期間，但圖表仍是使用「", was,
-               "」資料的上一次結果；請重新按估計以套用新設定。")))
-    }
-    tags$div(class = "g21-status g21-status-ready",
-      paste0("目前圖表使用：", was, "（最多 ", format(meta$window, big.mark = ","),
-             " 筆日報酬）估計，預測未來 63 個交易日。",
+    tags$div(class="g21-status g21-status-ready",
+      paste0("目前使用", g21_window_name(n), "（最多 ",format(n,big.mark=","),
+             " 筆日報酬），預測未來 63 個交易日。",
              if (is.null(g)) "本次未取得有效估計結果。" else ""))
+
   })
 
   g10_store <- cached_analysis("g10_store", all_window, function() {
@@ -15143,9 +15105,6 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
     tbl
   })
   
-  shiny::observeEvent(c55_run_all_count(), {
-    g21_all_run_meta(list(window = all_window()))
-  })
 
   # v20：全體預測波動排名，只需要有效預測值；歷史波動不影響股票納入。
   # 共用 v19 的既有快取與輸出 ID，避免影響其他頁面。
@@ -15167,7 +15126,7 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
   output$g18_g_summary <- shiny::renderUI({
     g <- g10_store()
     if (is.null(g) || !is.data.frame(g) || !nrow(g)) {
-      return(tags$div(class = "g18-placeholder", "按下「執行全體 GARCH 估計」後，這裡會顯示估計結果與波動比較。"))
+      return(tags$div(class = "g18-placeholder", "目前沒有有效的波動估計結果。"))
     }
     x <- g19_g_valid()
     tags$div(class = "g18-stat-grid",
@@ -15189,7 +15148,7 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
 
   output$g10_all_table <- shiny::renderTable({
     g <- g10_store()
-    if (is.null(g)) return(data.frame(提示 = "請先按上方按鈕估計"))
+    if (is.null(g)) return(data.frame(提示 = "目前沒有有效估計"))
     out <- data.frame(
       股票 = paste0(get_stock_name(g$symbol), "（", g$symbol, "）"),
       `ω` = g10_num(g$omega, 4),
@@ -15312,10 +15271,7 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
   }
 
   output$g18_bt_summary <- shiny::renderUI({
-    # eventReactive 尚未執行時會 req()，先檢查按鈕次數才能顯示提示。
-    if (c55_run_all_count() < 1L) {
-      return(tags$div(class = "g18-placeholder", "按下「執行完整季度回測」後，這裡會顯示所選年份的績效摘要。"))
-    }
+
     r <- v5_bt()
     if (is.null(r)) return(tags$div(class = "g18-placeholder", "本次回測無可用結果。"))
     q <- g18_bt_quarters()
@@ -15651,44 +15607,8 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
   # 4. 季度再平衡回測
   # ----------------------------------------------------------
   
-  g10_bt <- shiny::eventReactive(c55_run_all_count(), {
-    d <- as.data.frame(data())
-    d <- d[d$symbol %in% c("0050", stock_info$symbol) & is.finite(d$log_return), , drop = FALSE]
-    d <- d[order(d$date), , drop = FALSE]
-    
-    wide <- as.data.frame(
-      tidyr::pivot_wider(d[, c("date", "symbol", "log_return")],
-                         names_from = symbol, values_from = log_return)
-    )
-    shiny::req(ncol(wide) >= 20)
-    
-    dates <- as.Date(wide$date)
-    m <- as.matrix(wide[, -1, drop = FALSE])
-    rownames(m) <- as.character(dates)
-    storage.mode(m) <- "double"
-    
-    vol <- p10_vol_matrix(m)
-    
-    key <- paste0(format(dates, "%Y"), "Q", ceiling(as.integer(format(dates, "%m")) / 3))
-    last_idx <- tapply(seq_along(dates), key, max)
-    idx <- sort(as.integer(last_idx))
-    idx <- idx[idx > 800 & idx < (length(dates) - 63)]
-    shiny::req(length(idx) >= 4)
-    
-    withProgress(message = "季度回測中…", value = 0, {
-      p10_backtest(
-        m, vol, idx,
-        hold = 63, n = 10,
-        preset = input$g10_preset,
-        scheme = input$g10_scheme,
-        cap = input$g10_cap,
-        progress = function(k, n, s) {
-          setProgress(k / n, detail = paste0("第 ", k, " / ", n, " 季"))
-        }
-      )
-    })
-  },ignoreInit=TRUE)
-  
+  # g10_bt 使用下方同一份按配置快取的回測。
+
   output$g10_bt_stats <- shiny::renderTable({
     r <- g10_bt()
     shiny::req(!is.null(r))
@@ -16210,15 +16130,15 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
       version=r$version)
   })
   output$c55_oos_meta<-shiny::renderUI({
-    if(c55_run_all_count()==0L)
-      return(tags$div(class="time-info","尚未執行。結果沿用固定 70／30、季度評分與 GARCH 規則，不會以後段測試結果重選參數。"))
+
+
     z<-c55_oos()
     tags$div(class="time-info",paste0("歷史切分日：",z$cut,"｜開發期完整季度 ",z$dev_n,
       "｜保留測試完整季度 ",z$test_n,"｜跨越切分日並排除 ",z$cross_n,
       "｜此歷史測試已被研究者檢視，並非完全獨立樣本外。"))
   })
   output$c55_oos_table<-shiny::renderTable({
-    if(c55_run_all_count()==0L)return(NULL)
+
     c55_oos()$table
   },striped=TRUE,bordered=TRUE,hover=TRUE)
   output$c55_forward_snapshot_status<-shiny::renderUI({
@@ -16654,49 +16574,6 @@ output$v8_0050_daily_log <- shiny::bindCache(shiny::renderPlot({
     v4ts_persist = list(run = v4ts_persist, settings = function() NULL),
     g10_bt = list(run = g10_bt, settings = quarter_settings)
   )
-
-  shiny::observeEvent(analysis_version(), {
-    c55_run_all_count(c55_run_all_count() + 1L)
-  }, ignoreInit = TRUE)
-
-  # Initial navigation loads only the results requested by visible pages.
-  # The cover button still runs the complete list on request.
-  shiny::observeEvent(input$c55_run_all, {
-    token<-c55_run_all_count()
-    if(token<1L)return()
-    labels<-c("季度策略回測","全體GARCH估計","全體收斂檢查",
-      "單日與63日樣本外比較","選股權重歷史比較","2022時間切分驗證",
-      "動能持續性","既有季度比較")
-    jobs<-list(
-      function()v5_bt(),
-      function()g10_store(),
-      function()v5_gall(),
-      function()v22_all_oos(),
-      function()rank_lab_history(),
-      function()c55_oos(),
-      function()v4ts_persist(),
-      function()g10_bt()
-    )
-    failed<-character()
-    shiny::withProgress(message="一鍵執行全部分析…",value=0,{
-      for(i in seq_along(jobs)){
-        c55_run_all_status(paste0("正在執行（",i,"/",length(jobs),"）：",labels[i]))
-        tryCatch({
-          result <- jobs[[i]]()
-          if (is.null(result)) stop("沒有可用結果")
-        }, error = function(e) {
-          reason <- conditionMessage(e)
-          if (!nzchar(reason)) reason <- "資料或設定尚未就緒"
-          failed <<- c(failed, paste0(labels[i], "：", reason))
-        })
-        shiny::incProgress(1/length(jobs),detail=labels[i])
-      }
-    })
-    c55_run_all_status(if(length(failed))
-      paste0("已完成 ",length(jobs)-length(failed)," / ",length(jobs)," 項；未完成：",paste(failed,collapse="；")) else
-      paste0("全部 ",length(jobs)," 項分析已就緒。變更設定後可再按按鈕套用。"))
-  },ignoreInit=TRUE,priority=-100)
-
 
   # ==========================================================
   # 11. 結束 Server

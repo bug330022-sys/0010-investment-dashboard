@@ -9,7 +9,7 @@
   # ----------------------------------------------------------
 
   # C52: app-scope 快取，同資料版本與同模型參數只計算一次，跨訪客共用。
-  # 點頁首按鈕時 input$v5_run_bt 改變，才會強制重建；日期/季度選單不影響 key。
+  # 日期/季度選單不影響 key。
   # 注意：資料變動必須使 key 改變，避免沿用舊績效。
   v52_cached_run <- shiny::bindCache(
     shiny::reactive({
@@ -21,10 +21,6 @@
          identical(pre$data_md5,data_md5)&&identical(pre$membership_md5,membership_md5)&&
          !is.null(pre$result$quarters)&&nrow(pre$result$quarters)>0)
         return(list(result=pre$result,error=NULL,source="已驗證 C55 預先計算快取"))
-      if (!manual_analysis())
-        return(list(result = NULL,
-          error = "本期季度預算尚未就緒，請確認已更新資料及預算檔。",
-          source = "等待批次預算"))
       d <- as.data.frame(data())
       tryCatch({
         result <- withProgress(message = "正在建立歷史季度策略每日淨值…", value = 0, {
@@ -36,7 +32,7 @@
         list(result=result,error=NULL,source="網站即時計算")
       },error=function(e)list(result=NULL,error=conditionMessage(e),source="計算失敗"))
     }),
-    analysis_version(), manual_analysis(),
+    analysis_version(),
     quarter_bundle()$computed_at, "official-quarter-result",
     cache="app"
   )
