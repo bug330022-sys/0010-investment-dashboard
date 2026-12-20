@@ -4892,16 +4892,16 @@
       "checksum": "1d8f762068c924105464db460ecc8b9b"
     },
     "data/c55_backtest_precomputed.rds": {
-      "checksum": "08c9d601d2985ca698b80dfdf25ae89c"
+      "checksum": "88748653d508ce62090bf73cd4d611ab"
     },
     "data/c55_rolling_precomputed.rds": {
       "checksum": "005d5b21225c78e32de96e594b0b3219"
     },
     "data/daily_selection_snapshots.csv": {
-      "checksum": "c578a68cb0e2a94e1246bb7d2bdf34dc"
+      "checksum": "b8ebe54628f4f6c45eb1c626105628cf"
     },
     "data/data_meta.json": {
-      "checksum": "28f25dcfded702f1f4e856c04c538723"
+      "checksum": "2b105ea85ba6a8ccbc55a053390a92da"
     },
     "data/garch_live_cache.rds": {
       "checksum": "60dcfbddd914b4807a17428ff194a99e"
