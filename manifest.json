@@ -4889,22 +4889,22 @@
       "checksum": "bdec1bc416dcde7efe6e9121bc0b9205"
     },
     "data/c55_analysis_precomputed.rds": {
-      "checksum": "49c4e6d106351c9210f98a6d1f615fe7"
+      "checksum": "751713d6049909805199052c0c3a7fbb"
     },
     "data/c55_backtest_precomputed.rds": {
-      "checksum": "76ec57448c11f9366ff40806d9b56f16"
+      "checksum": "56eedb5bd10a628c04972e29a926ceb9"
     },
     "data/c55_rolling_precomputed.rds": {
-      "checksum": "bf72bff3fabb2dc10c04504cfe28eb0c"
+      "checksum": "b7462b7e0bf9710ea2992228a52e60b1"
     },
     "data/daily_selection_snapshots.csv": {
-      "checksum": "e5a35ba71dd73ad6a812665ae2ccf03d"
+      "checksum": "d2dab682a21cec515633b3a95dcbf4c2"
     },
     "data/data_meta.json": {
-      "checksum": "f3718b7e484d48bfee918cdeb25b7b22"
+      "checksum": "4c73a0831efd6719061771dca065e46f"
     },
     "data/garch_live_cache.rds": {
-      "checksum": "ac4274ee01d03cf62340da3437735c26"
+      "checksum": "c199314559569dce7e03298785d6f469"
     },
     "data/garch_quarter_cache.rds": {
       "checksum": "6922ddc95a735d3f0045e3a359f1b3a7"
@@ -4913,7 +4913,7 @@
       "checksum": "e3daf73caade05278857c6f36ef6fe7e"
     },
     "data/stock_data.rds": {
-      "checksum": "812704afe2f371f5e4a67d1694134404"
+      "checksum": "13d1416f4979f2c96ed7206b66894a8c"
     },
     "data/t1_precomputed.rds": {
       "checksum": "bfcec9e7b8c390ce4ab943b79a43aa61"
